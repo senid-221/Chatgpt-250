@@ -660,34 +660,90 @@ export async function POST(req: NextRequest) {
               }
             );
           } catch (error) {
-            const fallbackProvider = getFallbackProvider('gemini', availability);
-            if (!fallbackProvider || !isTransientAiError(error)) throw error;
+            if (!isTransientAiError(error)) throw error;
 
-            send({
-              type: 'thought',
-              text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
-            });
-            await runOpenAICompatibleStream({
-              provider: fallbackProvider,
-              body,
-              systemInstruction,
-              availability,
-              ownerUserId: authenticatedSubscriber?.userId,
-              requestOrigin,
-              send,
-            });
-            if (isTaskRequest && authenticatedSubscriber) {
+            if (model === 'gemini-4-hydrogen') {
               send({
-                type: 'developer_payment',
-                payment: buildDeveloperPaymentPrompt({
-                  userText: latestUserMsg,
-                  userEmail: authenticatedSubscriber.email,
-                  stage: 'paid',
-                }),
+                type: 'thought',
+                text: '\nGemini 4 is busy. Switching to the lighter Gemini Flash model...\n',
               });
+              const fallbackConfig = { ...config };
+              delete fallbackConfig.thinkingConfig;
+              try {
+                responseStream = await withAiRetry(
+                  () => ai.models.generateContentStream({
+                    model: 'gemini-3.1-flash-lite',
+                    contents: conversationContents,
+                    config: fallbackConfig,
+                  }),
+                  {
+                    onRetry: (attempt, delayMs) => {
+                      send({
+                        type: 'thought',
+                        text: `\nGemini Flash is also busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\n`,
+                      });
+                    },
+                  }
+                );
+              } catch (fallbackError) {
+                if (!isTransientAiError(fallbackError)) throw fallbackError;
+                const fallbackProvider = getFallbackProvider('gemini', availability);
+                if (!fallbackProvider) throw fallbackError;
+                send({
+                  type: 'thought',
+                  text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
+                });
+                await runOpenAICompatibleStream({
+                  provider: fallbackProvider,
+                  body,
+                  systemInstruction,
+                  availability,
+                  ownerUserId: authenticatedSubscriber?.userId,
+                  requestOrigin,
+                  send,
+                });
+                if (isTaskRequest && authenticatedSubscriber) {
+                  send({
+                    type: 'developer_payment',
+                    payment: buildDeveloperPaymentPrompt({
+                      userText: latestUserMsg,
+                      userEmail: authenticatedSubscriber.email,
+                      stage: 'paid',
+                    }),
+                  });
+                }
+                send({ type: 'done' });
+                return;
+              }
+            } else {
+              const fallbackProvider = getFallbackProvider('gemini', availability);
+              if (!fallbackProvider) throw error;
+              send({
+                type: 'thought',
+                text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
+              });
+              await runOpenAICompatibleStream({
+                provider: fallbackProvider,
+                body,
+                systemInstruction,
+                availability,
+                ownerUserId: authenticatedSubscriber?.userId,
+                requestOrigin,
+                send,
+              });
+              if (isTaskRequest && authenticatedSubscriber) {
+                send({
+                  type: 'developer_payment',
+                  payment: buildDeveloperPaymentPrompt({
+                    userText: latestUserMsg,
+                    userEmail: authenticatedSubscriber.email,
+                    stage: 'paid',
+                  }),
+                });
+              }
+              send({ type: 'done' });
+              return;
             }
-            send({ type: 'done' });
-            return;
           }
 
           const modelParts: Part[] = [];
