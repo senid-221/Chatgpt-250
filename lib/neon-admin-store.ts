@@ -5,12 +5,12 @@ import {
   ANNUAL_SUBSCRIPTION_FRW,
   generateStrongPassword,
   generateUserId,
-  hashPassword,
   isValidEmail,
+  hashPassword,
   verifyPasswordHash,
   createUserSessionToken,
   verifyUserSessionIdentity,
-} from '@/lib/auth-store-server';
+} from '@/lib/auth-crypto';
 import type { AuthenticatedSubscriber } from '@/lib/types';
 
 type Sql = ReturnType<typeof neon>;
@@ -185,18 +185,28 @@ export async function neonUpdateSubscriber(userId: string, patch: {
   return { ok: true, subscriber: toSubscriber(updated[0]), ...(newPlainPassword ? {newPlainPassword} : {}) };
 }
 
+function hasReturnedRows(result: unknown): boolean {
+  if (Array.isArray(result)) return result.length > 0;
+  if (result && typeof result === 'object') {
+    const queryResult = result as { rows?: unknown[]; rowCount?: number };
+    if (Array.isArray(queryResult.rows)) return queryResult.rows.length > 0;
+    return Number(queryResult.rowCount ?? 0) > 0;
+  }
+  return false;
+}
+
 export async function neonDeleteSubscriber(userId: string): Promise<boolean> {
   const sql = getSql();
   await ensureSchema(sql);
-  const rows = await sql.query('DELETE FROM subscribers WHERE user_id=$1 RETURNING user_id', [userId]);
-  return rows.length > 0;
+  const result = await sql.query('DELETE FROM subscribers WHERE user_id=$1 RETURNING user_id', [userId]);
+  return hasReturnedRows(result);
 }
 
 export async function neonDeleteAccessRequest(id: string): Promise<boolean> {
   const sql = getSql();
   await ensureSchema(sql);
-  const rows = await sql.query('DELETE FROM access_requests WHERE id=$1 RETURNING id', [id]);
-  return rows.length > 0;
+  const result = await sql.query('DELETE FROM access_requests WHERE id=$1 RETURNING id', [id]);
+  return hasReturnedRows(result);
 }
 
 export async function neonRecordAccessRequest(input: {email:string;taskSummary?:string}) {

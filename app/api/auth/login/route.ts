@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { neonAuthenticateSubscriber } from '@/lib/neon-admin-store';
 
 export async function POST(req: NextRequest) {

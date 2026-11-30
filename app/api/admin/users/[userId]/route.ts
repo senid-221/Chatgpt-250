@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyAdminSessionToken } from '@/lib/auth-store-server';
+
+export const runtime = 'nodejs';
+import { extractBearerToken, verifyAdminSessionToken } from '@/lib/auth-crypto';
 import { neonDeleteSubscriber, neonUpdateSubscriber } from '@/lib/neon-admin-store';
 
 function requireAdmin(req: NextRequest): boolean {

@@ -70,17 +70,31 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/admin/auth')
-      .then((r) => r.json())
-      .then((data: { configured?: boolean }) => {
-        if (!cancelled) {
-          setAdminConfigured(Boolean(data.configured));
-          setAuthStatusLoading(false);
+    const restoreAdminSession = async () => {
+      try {
+        const savedToken = window.sessionStorage.getItem('hoziana_admin_token');
+        const response = await fetch('/api/admin/auth', {
+          headers: savedToken ? { Authorization: `Bearer ${savedToken}` } : {},
+          cache: 'no-store',
+        });
+        const data = (await response.json()) as { configured?: boolean; authenticated?: boolean };
+        if (cancelled) return;
+        setAdminConfigured(Boolean(data.configured));
+        if (savedToken && data.authenticated) {
+          setAdminToken(savedToken);
+        } else {
+          window.sessionStorage.removeItem('hoziana_admin_token');
         }
-      })
-      .catch(() => {
+      } catch {
+        if (!cancelled) {
+          window.sessionStorage.removeItem('hoziana_admin_token');
+          setAuthError('Unable to verify the admin session. Please sign in again.');
+        }
+      } finally {
         if (!cancelled) setAuthStatusLoading(false);
-      });
+      }
+    };
+    void restoreAdminSession();
     return () => {
       cancelled = true;
     };
@@ -92,12 +106,14 @@ export default function AdminDashboard() {
     try {
       const resp = await fetch('/api/admin/users', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       if (resp.status === 401) {
+        window.sessionStorage.removeItem('hoziana_admin_token');
         setAdminToken(null);
         return;
       }
-      const data = (await resp.json()) as {
+      const data = (await resp.json().catch(() => ({}))) as {
         subscribers?: AuthenticatedSubscriber[];
         accessRequests?: AccessRequestItem[];
         error?: string;
@@ -117,42 +133,13 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    if (!adminToken) return;
-    let cancelled = false;
-    fetch('/api/admin/users', {
-      headers: { Authorization: `Bearer ${adminToken}` },
-    })
-      .then(async (resp) => {
-        if (cancelled) return;
-        if (resp.status === 401) {
-          setAdminToken(null);
-          return;
-        }
-        const data = (await resp.json()) as {
-          subscribers?: AuthenticatedSubscriber[];
-          accessRequests?: AccessRequestItem[];
-          error?: string;
-        };
-        if (cancelled) return;
-        if (!resp.ok) {
-          setDataError(data.error || 'Failed to load subscribers.');
-          return;
-        }
-        setDataError(null);
-        setSubscribers(data.subscribers || []);
-        setAccessRequests(data.accessRequests || []);
-        setReferenceNow(Date.now());
-      })
-      .catch(() => {
-        if (!cancelled) setDataError('Unable to load dashboard data.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingData(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [adminToken]);
+    if (!adminToken) {
+      window.sessionStorage.removeItem('hoziana_admin_token');
+      return;
+    }
+    window.sessionStorage.setItem('hoziana_admin_token', adminToken);
+    void loadAdminData(adminToken);
+  }, [adminToken, loadAdminData]);
 
   const handleAdminAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
