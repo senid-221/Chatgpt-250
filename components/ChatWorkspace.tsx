@@ -647,7 +647,7 @@ export default function ChatWorkspace() {
         updateTargetConversation(targetConv.id, isTemp, (prev) =>
           updateMessageNode(prev, assistantNodeId, (n) => ({
             ...n,
-            content: n.content ? `${n.content}\\n\\n${msg}` : msg,
+            content: n.content ? `${n.content}\n\n${msg}` : msg,
             isError: true,
           }))
         );
