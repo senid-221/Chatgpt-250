@@ -29,8 +29,8 @@ import {
 } from '@/lib/developer-payment';
 import {
   extractBearerToken,
-  verifyUserSessionToken,
 } from '@/lib/auth-store-server';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { resolveRequestOrigin } from '@/lib/sites-store-server';
 
 const MAX_TOOL_ROUNDS = 4;
@@ -479,7 +479,7 @@ export async function POST(req: NextRequest) {
         });
 
         const bearerToken = extractBearerToken(req.headers.get('authorization'));
-        const authenticatedSubscriber = verifyUserSessionToken(bearerToken);
+        const authenticatedSubscriber = await neonGetSubscriberFromSession(bearerToken);
 
         if (isTaskRequest && !authenticatedSubscriber) {
           send({
