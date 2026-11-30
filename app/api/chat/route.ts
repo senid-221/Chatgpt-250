@@ -582,12 +582,14 @@ export async function POST(req: NextRequest) {
           userText: latestUserMsg,
         });
         const configuredProviders = getFallbackProviders(availability);
-        const primaryProvider: 'gemini' | CompatibleChatProvider | 'none' =
-          body.providerId
-            ? body.providerId
-            : legacyPrimaryProvider !== 'none'
-              ? legacyPrimaryProvider
-              : configuredProviders[0] || 'none';
+        let primaryProvider: 'gemini' | CompatibleChatProvider | 'none';
+        if (body.providerId) {
+          primaryProvider = body.providerId;
+        } else if (legacyPrimaryProvider !== 'none') {
+          primaryProvider = legacyPrimaryProvider;
+        } else {
+          primaryProvider = configuredProviders.length > 0 ? configuredProviders[0] : 'none';
+        }
 
         if (primaryProvider === 'none') {
           throw new Error(
