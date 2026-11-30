@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Check, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, LogOut, ShieldCheck, X } from 'lucide-react';
 import { AuthenticatedSubscriber } from '@/lib/types';
 
 interface SubscriberAuthModalProps {
@@ -21,51 +21,19 @@ export default function SubscriberAuthModal({
   onAuthenticated,
   onSignOut,
 }: SubscriberAuthModalProps) {
-  const [userId, setUserId] = useState('');
-  const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const message = new URLSearchParams(window.location.search).get('authError');
+    if (message) {
+      setError(message);
+      window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+    }
+  }, []);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!userId.trim() || !password) {
-      setError('Enter both your User ID and Password.');
-      return;
-    }
 
-    setSubmitting(true);
-    setError(null);
-    try {
-      const resp = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: userId.trim(),
-          password,
-        }),
-      });
-      const data = (await resp.json()) as {
-        token?: string;
-        user?: AuthenticatedSubscriber;
-        error?: string;
-      };
-      if (!resp.ok || !data.token || !data.user) {
-        setError(data.error || 'Invalid User ID or Password.');
-        return;
-      }
-
-      setUserId('');
-      setPassword('');
-      onAuthenticated({ token: data.token, user: data.user });
-      onClose();
-    } catch {
-      setError('Unable to verify credentials right now. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <div
