@@ -22,9 +22,10 @@ const migration = await readFile(
 
 // Execute statements separately because Neon HTTP queries do not use a multi-command transaction.
 const statements = migration
+  .replace(/^\\s*--.*$/gm, '')
   .split(';')
   .map((statement) => statement.trim())
-  .filter((statement) => statement && !statement.startsWith('--'));
+  .filter(Boolean);
 
 for (const statement of statements) {
   await sql.query(statement);
