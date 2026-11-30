@@ -332,7 +332,7 @@ async function runOpenAICompatibleStream(params: {
   const apiMessages = buildOpenAICompatibleMessages(
     body.messages,
     systemInstruction,
-    provider,
+    provider === 'alibaba_cloud' ? 'alibaba_cloud' : 'openai',
     targetModel
   );
   const tools = getOpenAICompatibleTools(provider === 'alibaba_cloud' ? 'alibaba_cloud' : 'openai', availability);
@@ -599,16 +599,41 @@ export async function POST(req: NextRequest) {
           .join('\n\n');
 
         if (primaryProvider !== 'gemini') {
-          await runOpenAICompatibleStream({
-            provider: primaryProvider,
-            providerModel: body.providerModel,
-            body,
-            systemInstruction,
-            availability,
-            ownerUserId: authenticatedSubscriber?.userId,
-            requestOrigin,
-            send,
-          });
+          const providerCandidates: CompatibleChatProvider[] = [
+            primaryProvider,
+            ...getFallbackProviders(availability).filter((item) => item !== primaryProvider),
+          ];
+          let providerSucceeded = false;
+          let lastProviderError: unknown;
+          for (const provider of providerCandidates) {
+            try {
+              if (provider !== primaryProvider) {
+                send({
+                  type: 'thought',
+                  text: `\n${primaryProvider} is unavailable. Trying ${provider} as the next configured provider...\n`,
+                });
+              }
+              await runOpenAICompatibleStream({
+                provider,
+                providerModel: provider === primaryProvider ? body.providerModel : undefined,
+                body,
+                systemInstruction,
+                availability,
+                ownerUserId: authenticatedSubscriber?.userId,
+                requestOrigin,
+                send,
+              });
+              providerSucceeded = true;
+              break;
+            } catch (providerError) {
+              lastProviderError = providerError;
+              send({
+                type: 'thought',
+                text: `\n${provider} could not complete this request. Checking the next configured provider...\n`,
+              });
+            }
+          }
+          if (!providerSucceeded) throw lastProviderError || new Error('All configured AI providers failed.');
           if (isTaskRequest && authenticatedSubscriber) {
             send({
               type: 'developer_payment',
