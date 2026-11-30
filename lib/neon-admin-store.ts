@@ -31,6 +31,11 @@ async function ensureSchema(sql: Sql): Promise<void> {
   if (!globalThis.__hozianaNeonSchemaReady) {
     globalThis.__hozianaNeonSchemaReady = (async () => {
       const statements = [
+        `CREATE TABLE IF NOT EXISTS admin_credentials (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          password_hash TEXT NOT NULL,
+          created_at BIGINT NOT NULL
+        )`,
         `CREATE TABLE IF NOT EXISTS subscribers (
           user_id TEXT PRIMARY KEY, email TEXT NOT NULL, full_name TEXT NOT NULL DEFAULT '',
           password_hash TEXT NOT NULL, plan_label TEXT NOT NULL, amount_frw INTEGER NOT NULL,
@@ -43,6 +48,16 @@ async function ensureSchema(sql: Sql): Promise<void> {
           status TEXT NOT NULL DEFAULT 'pending', created_at BIGINT NOT NULL
         )`,
         'CREATE INDEX IF NOT EXISTS idx_access_requests_created ON access_requests (created_at DESC)',
+        `CREATE TABLE IF NOT EXISTS generated_sites (
+          site_id TEXT PRIMARY KEY, owner_user_id TEXT NOT NULL, title TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '', html TEXT NOT NULL, css TEXT NOT NULL DEFAULT '',
+          js TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL
+        )`,
+        'CREATE INDEX IF NOT EXISTS idx_generated_sites_owner ON generated_sites (owner_user_id, updated_at DESC)',
+        `CREATE TABLE IF NOT EXISTS schema_migrations (
+          version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )`,
+        "INSERT INTO schema_migrations (version) VALUES ('001_initial_hoziana_schema') ON CONFLICT (version) DO NOTHING"
       ];
       for (const statement of statements) await sql.query(statement);
     })().catch((error) => {
