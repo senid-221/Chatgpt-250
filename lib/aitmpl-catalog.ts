@@ -82,6 +82,16 @@ function rankComponent(component: CatalogComponent, terms: string[]): number {
 }
 
 async function getComponentContent(url: string): Promise<string> {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    return '';
+  }
+  if (parsedUrl.protocol !== 'https:' || parsedUrl.hostname !== 'www.aitmpl.com') {
+    return '';
+  }
+
   const cached = contentCache.get(url);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
