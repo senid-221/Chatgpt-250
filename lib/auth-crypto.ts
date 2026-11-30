@@ -1,5 +1,7 @@
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
+export const ANNUAL_SUBSCRIPTION_FRW = 50000;
+export const ANNUAL_PLAN_LABEL = '50,000 FRW / annually';
 const USER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -115,4 +117,25 @@ export function verifyUserSessionIdentity(token: unknown, now = Date.now()): str
   return payload && payload.role === 'user' && typeof payload.sub === 'string'
     ? payload.sub
     : null;
+}
+
+export function isValidEmail(email: string): boolean {
+  const trimmed = (email || '').trim();
+  return trimmed.length <= 200 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(trimmed);
+}
+
+export function generateUserId(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(6);
+  let suffix = '';
+  for (let i = 0; i < 6; i++) suffix += alphabet[bytes[i] % alphabet.length];
+  return `USR-${suffix}`;
+}
+
+export function generateStrongPassword(length = 10): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$';
+  const bytes = randomBytes(length);
+  let out = '';
+  for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
 }
