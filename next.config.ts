@@ -9,6 +9,16 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
+  // Keep the legacy capitalized admin URL working on case-sensitive deployments.
+  async redirects() {
+    return [
+      {
+        source: '/Admin',
+        destination: '/admin',
+        permanent: true,
+      },
+    ];
+  },
   // Allow access to remote image placeholder.
   images: {
     remotePatterns: [
