@@ -70,7 +70,7 @@ interface ChatRequestBody {
   memories?: string[];
   projectInstructions?: string | null;
   gptSystemPrompt?: string | null;
-  providerId?: CompatibleProviderId;
+  providerId?: CompatibleProviderId | 'gemini' | 'openai' | 'alibaba_cloud';
   providerModel?: string;
 }
 
@@ -201,6 +201,9 @@ function mapModelAndThinking(body: ChatRequestBody): {
   thinkingLevel?: ThinkingLevel;
 } {
   const { modelId, reasonMode, deepResearch } = body;
+  if (body.providerId === 'gemini' && body.providerModel?.trim()) {
+    return { model: body.providerModel.trim() };
+  }
 
   if (modelId === 'gpt-4o-mini' && !reasonMode && !deepResearch) {
     return { model: 'gemini-3.1-flash-lite' };
