@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { neonRecordAccessRequest } from '@/lib/neon-admin-store';
 import { buildDeveloperPaymentPrompt } from '@/lib/developer-payment';
 
