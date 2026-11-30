@@ -3,6 +3,7 @@ import { Content, FunctionCall, Part, ThinkingLevel } from '@google/genai';
 import { getGeminiClient } from '@/lib/gemini';
 import { Attachment, GroundingSource, ModelId } from '@/lib/types';
 import { extractDomain } from '@/lib/chat-utils';
+import { buildAitmplSkillContext } from '@/lib/aitmpl-catalog';
 import {
   buildChatSystemInstruction,
   ExternalProviderAvailability,
@@ -508,11 +509,15 @@ export async function POST(req: NextRequest) {
         }
 
         const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-        const systemInstruction = buildSystemInstruction(
+        const baseSystemInstruction = buildSystemInstruction(
           body,
           availability,
           Boolean(authenticatedSubscriber)
         );
+        const aitmplSkillContext = await buildAitmplSkillContext(latestUserMsg);
+        const systemInstruction = [baseSystemInstruction, aitmplSkillContext]
+          .filter(Boolean)
+          .join('\n\n');
 
         if (primaryProvider === 'openai' || primaryProvider === 'alibaba_cloud') {
           await runOpenAICompatibleStream({
