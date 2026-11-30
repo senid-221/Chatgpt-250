@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isGeminiConfigured } from '@/lib/gemini';
+import { extractBearerToken } from '@/lib/auth-crypto';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -40,6 +42,15 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
 }
 
 export async function POST(request: NextRequest) {
+  const token = extractBearerToken(request.headers.get('authorization'));
+  try {
+    const subscriber = await neonGetSubscriberFromSession(token);
+    if (!subscriber) return jsonError('An active subscriber session is required to generate images.', 401);
+  } catch (error) {
+    console.error('Image generation subscriber check failed:', error);
+    return jsonError('Unable to verify your account right now.', 503);
+  }
+
   if (!isGeminiConfigured()) {
     return jsonError('Image generation is not configured. Add GEMINI_API_KEY to the server environment.', 503);
   }
