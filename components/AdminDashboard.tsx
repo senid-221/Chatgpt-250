@@ -106,6 +106,7 @@ export default function AdminDashboard() {
     try {
       const resp = await fetch('/api/admin/users', {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
       });
       if (resp.status === 401) {
         window.sessionStorage.removeItem('hoziana_admin_token');
