@@ -641,12 +641,14 @@ export default function ChatWorkspace() {
       if ((err as Error).name === 'AbortError') {
         // Keep whatever was streamed before stopping
       } else {
-        const msg = err instanceof Error ? err.message : 'Unable to reach Gemini API.';
+        const msg = err instanceof Error
+          ? err.message
+          : 'Hoziana AI could not complete this request. Your original prompt is still saved in this chat.';
         updateTargetConversation(targetConv.id, isTemp, (prev) =>
           updateMessageNode(prev, assistantNodeId, (n) => ({
             ...n,
-            content: n.content || msg,
-            isError: !n.content,
+            content: n.content ? `${n.content}\\n\\n${msg}` : msg,
+            isError: true,
           }))
         );
       }
