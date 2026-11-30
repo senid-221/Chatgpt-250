@@ -26,14 +26,14 @@ test('marks limited-credit and paid providers separately from free plans', () =>
 
 test('reads API keys from server environment and ignores placeholders', () => {
   const groq = COMPATIBLE_PROVIDERS.find((provider) => provider.id === 'groq')!;
-  assert.equal(getCompatibleProviderKey(groq, { GROQ_API_KEY: 'YOUR_GROQ_KEY' } as NodeJS.ProcessEnv), '');
-  assert.equal(getCompatibleProviderKey(groq, { GROQ_API_KEY: 'secret-key' } as NodeJS.ProcessEnv), 'secret-key');
+  assert.equal(getCompatibleProviderKey(groq, { GROQ_API_KEY: 'YOUR_GROQ_KEY' } as unknown as NodeJS.ProcessEnv), '');
+  assert.equal(getCompatibleProviderKey(groq, { GROQ_API_KEY: 'secret-key' } as unknown as NodeJS.ProcessEnv), 'secret-key');
 });
 
 test('supports per-provider model overrides', () => {
   const nvidia = COMPATIBLE_PROVIDERS.find((provider) => provider.id === 'nvidia')!;
   assert.equal(
-    getProviderModelOverride(nvidia, { NVIDIA_MODEL: 'qwen/qwen3-coder' } as NodeJS.ProcessEnv),
+    getProviderModelOverride(nvidia, { NVIDIA_MODEL: 'qwen/qwen3-coder' } as unknown as NodeJS.ProcessEnv),
     'qwen/qwen3-coder'
   );
 });
