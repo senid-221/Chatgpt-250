@@ -192,16 +192,24 @@ export default function ChatWorkspace() {
         const savedMem = localStorage.getItem(STORAGE_KEYS.memories);
 
         if (savedConvs) {
-          setConversations(JSON.parse(savedConvs) as Conversation[]);
+          setConversations((JSON.parse(savedConvs) as Conversation[]).filter((conversation) => !conversation.id.startsWith('conv_seed_')));
         } else {
           setConversations(createSeedConversations());
         }
-        if (savedProjects) setProjects(JSON.parse(savedProjects) as Project[]);
+        if (savedProjects) setProjects((JSON.parse(savedProjects) as Project[]).filter((project) => !['proj_q4_launch', 'proj_engineering'].includes(project.id)));
         if (savedGpts) setUserGpts(JSON.parse(savedGpts) as CustomGPT[]);
-        if (savedSettings) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
+        if (savedSettings) {
+          const saved = { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) };
+          if (saved.userName === 'Vincent Iraguha' && saved.userEmail === 'vincentiraguha066@akaziconnect.com') {
+            saved.userName = '';
+            saved.userEmail = '';
+            saved.plan = 'Free';
+          }
+          setSettings(saved);
+        }
         if (savedInst)
           setCustomInstructions({ ...DEFAULT_CUSTOM_INSTRUCTIONS, ...JSON.parse(savedInst) });
-        if (savedMem) setMemories(JSON.parse(savedMem) as MemoryItem[]);
+        if (savedMem) setMemories((JSON.parse(savedMem) as MemoryItem[]).filter((memory) => memory.id !== 'mem_1' && memory.text !== 'Prefers concise, production-ready TypeScript examples with strict types.'));
         setTaskHistory(loadTaskHistory());
 
         const params = new URLSearchParams(window.location.search);

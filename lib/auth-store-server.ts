@@ -41,6 +41,9 @@ function getSessionSecret(): string {
     (process.env.AUTH_SESSION_SECRET || '').trim() ||
     (process.env.PAYMENT_GATE_SECRET || '').trim();
   if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_SESSION_SECRET must be configured in production.');
+  }
 
   if (!globalThis.__authSessionEphemeralSecret) {
     globalThis.__authSessionEphemeralSecret = randomBytes(32).toString('hex');

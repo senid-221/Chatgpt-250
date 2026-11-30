@@ -30,6 +30,12 @@ export async function POST(req: NextRequest) {
   const password = typeof body.password === 'string' ? body.password : '';
 
   if (body.action === 'bootstrap') {
+    if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json(
+        { error: 'Admin bootstrap is disabled in production. Configure ADMIN_PASSCODE on the server.' },
+        { status: 503 }
+      );
+    }
     const res = bootstrapAdminPasscode(password);
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: 400 });
