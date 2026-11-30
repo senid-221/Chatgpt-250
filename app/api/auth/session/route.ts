@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken } from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 
 export async function GET(req: NextRequest) {
