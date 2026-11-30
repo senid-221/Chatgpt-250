@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
 import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 
