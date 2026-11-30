@@ -454,6 +454,18 @@ export function authenticateSubscriber(
   };
 }
 
+
+export function createUserSessionToken(userId: string, now = Date.now()): string {
+  return signSessionToken({ role: 'user', sub: userId, exp: now + USER_SESSION_TTL_MS });
+}
+
+export function verifyUserSessionIdentity(token: unknown, now = Date.now()): string | null {
+  const payload = verifySignedTokenPayload(token, now);
+  return payload && payload.role === 'user' && typeof payload.sub === 'string'
+    ? payload.sub
+    : null;
+}
+
 export function verifyUserSessionToken(
   token: unknown,
   dbOverride?: DatabaseSync,
