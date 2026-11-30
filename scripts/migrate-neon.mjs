@@ -22,7 +22,7 @@ const migration = await readFile(
 
 // Execute statements separately because Neon HTTP queries do not use a multi-command transaction.
 const statements = migration
-  .replace(/^\\s*--.*$/gm, '')
+  .replace(/^\s*--.*$/gm, '')
   .split(';')
   .map((statement) => statement.trim())
   .filter(Boolean);
