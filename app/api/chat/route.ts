@@ -280,7 +280,7 @@ function getFallbackProviders(availability: ProviderAvailability): CompatibleCha
   const providers: CompatibleChatProvider[] = getConfiguredCompatibleProviders()
     .filter((item) => {
       if (item.freeTier !== 'paid-or-trial') return true;
-      return process.env[`${item.id.toUpperCase()}_ALLOW_PAID_FALLBACK'] === 'true';
+      return process.env[`${item.id.toUpperCase()}_ALLOW_PAID_FALLBACK`] === 'true';
     })
     .map((item) => item.id);
   if (availability.openaiConfigured) providers.push('openai');
