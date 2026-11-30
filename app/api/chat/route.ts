@@ -256,7 +256,7 @@ async function requestWithAiRetry(
     onRetry: (attempt, delayMs) => {
       send({
         type: 'thought',
-        text: `\\nAI provider is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\\n`,
+        text: `\nAI provider is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\n`,
       });
     },
   });
@@ -654,7 +654,7 @@ export async function POST(req: NextRequest) {
                 onRetry: (attempt, delayMs) => {
                   send({
                     type: 'thought',
-                    text: `\\nGemini is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\\n`,
+                    text: `\nGemini is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\n`,
                   });
                 },
               }
@@ -665,7 +665,7 @@ export async function POST(req: NextRequest) {
 
             send({
               type: 'thought',
-              text: `\\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\\n`,
+              text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
             });
             await runOpenAICompatibleStream({
               provider: fallbackProvider,
