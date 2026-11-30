@@ -258,19 +258,3 @@ export async function neonGetSubscriberFromSession(token: unknown): Promise<Auth
   if (!row || row.status !== 'active' || Number(row.expires_at) <= Date.now()) return null;
   return toSubscriber(row);
 }
-
-
-export async function neonAuthenticateSubscriberByEmail(emailInput: string) {
-  const sql = getSql();
-  await ensureSchema(sql);
-  const email = (emailInput || '').trim().toLowerCase();
-  if (!isValidEmail(email)) return { ok: false as const, error: 'Google did not provide a valid email address.' };
-  const rows = await sql.query('SELECT user_id,email,full_name,plan_label,amount_frw,status,created_at,expires_at,last_login_at FROM subscribers WHERE LOWER(email)=LOWER($1) LIMIT 2',[email]) as SubscriberRow[];
-  if (rows.length !== 1) return { ok: false as const, error: 'No unique subscription is registered for this Google email. Sign in with the email provided to the administrator.' };
-  const row = rows[0];
-  if (row.status !== 'active') return { ok: false as const, error: 'This subscription is inactive. Contact the administrator.' };
-  const now = Date.now();
-  if (Number(row.expires_at) <= now) return { ok: false as const, error: 'Your subscription has expired. Contact the administrator to renew.' };
-  await sql.query('UPDATE subscribers SET last_login_at=$1 WHERE user_id=$2',[now,row.user_id]);
-  return { ok: true as const, subscriber: toSubscriber({...row,last_login_at:now}), token: createUserSessionToken(row.user_id,now) };
-}

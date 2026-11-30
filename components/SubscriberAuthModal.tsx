@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Loader2, LogOut, ShieldCheck, X } from 'lucide-react';
+import { Check, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
 import { AuthenticatedSubscriber } from '@/lib/types';
 
 interface SubscriberAuthModalProps {

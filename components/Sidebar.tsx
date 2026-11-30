@@ -82,6 +82,8 @@ export default function Sidebar({
   onShareConversation,
   onOpenSettings,
   hydrated = true,
+  subscriberEmail = null,
+  onOpenSubscriberAuth,
 }: SidebarProps) {
   const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
   const [moveSubmenuId, setMoveSubmenuId] = useState<string | null>(null);
