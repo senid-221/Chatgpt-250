@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless';
+import { randomBytes } from 'node:crypto';
 import {
   ANNUAL_PLAN_LABEL,
   ANNUAL_SUBSCRIPTION_FRW,
@@ -6,6 +7,9 @@ import {
   generateUserId,
   hashPassword,
   isValidEmail,
+  verifyPasswordHash,
+  createUserSessionToken,
+  verifyUserSessionIdentity,
 } from '@/lib/auth-store-server';
 import type { AuthenticatedSubscriber } from '@/lib/types';
 
@@ -186,7 +190,7 @@ export async function neonRecordAccessRequest(input: {email:string;taskSummary?:
   const email = (input.email || '').trim().toLowerCase();
   if (!isValidEmail(email)) return {ok:false as const,error:'Please enter a valid email address.'};
   const taskSummary = (input.taskSummary || '').trim().replace(/\s+/g,' ').slice(0,200);
-  const id = `req_${crypto.randomUUID().replace(/-/g,'').slice(0,12)}`;
+  const id = `req_${randomBytes(6).toString('hex')}`;
   const createdAt = Date.now();
   const rows = await sql.query(
     "INSERT INTO access_requests (id,email,task_summary,status,created_at) VALUES ($1,$2,$3,'pending',$4) RETURNING id,email,task_summary,status,created_at",
@@ -194,4 +198,38 @@ export async function neonRecordAccessRequest(input: {email:string;taskSummary?:
   ) as Array<{id:string;email:string;task_summary:string;status:string;created_at:number|string}>;
   const r = rows[0];
   return {ok:true as const,request:{id:r.id,email:r.email,taskSummary:r.task_summary,status:'pending' as const,createdAt:Number(r.created_at)}};
+}
+
+export async function neonAuthenticateSubscriber(input: { userId: string; password: string }) {
+  const sql = getSql();
+  await ensureSchema(sql);
+  const userId = (input.userId || '').trim();
+  const password = input.password || '';
+  if (!userId || !password) return { ok: false as const, error: 'User ID and password are required.' };
+  const rows = await sql.query('SELECT * FROM subscribers WHERE LOWER(user_id)=LOWER($1)', [userId]) as Array<SubscriberRow & {password_hash:string}>;
+  const row = rows[0];
+  if (!row || !verifyPasswordHash(password, row.password_hash)) {
+    return { ok: false as const, error: 'Invalid User ID or password.' };
+  }
+  if (row.status !== 'active') {
+    return { ok: false as const, error: 'This account has been deactivated. Contact the developer to reactivate.' };
+  }
+  const now = Date.now();
+  if (Number(row.expires_at) <= now) {
+    return { ok: false as const, error: 'Your annual subscription (50,000 FRW/year) has expired. Contact the developer to renew.' };
+  }
+  await sql.query('UPDATE subscribers SET last_login_at=$1 WHERE user_id=$2', [now,row.user_id]);
+  const updated = { ...row, last_login_at: now };
+  return { ok: true as const, subscriber: toSubscriber(updated), token: createUserSessionToken(row.user_id, now) };
+}
+
+export async function neonGetSubscriberFromSession(token: unknown): Promise<AuthenticatedSubscriber | null> {
+  const userId = verifyUserSessionIdentity(token);
+  if (!userId) return null;
+  const sql = getSql();
+  await ensureSchema(sql);
+  const rows = await sql.query('SELECT user_id,email,full_name,plan_label,amount_frw,status,created_at,expires_at,last_login_at FROM subscribers WHERE user_id=$1', [userId]) as SubscriberRow[];
+  const row = rows[0];
+  if (!row || row.status !== 'active' || Number(row.expires_at) <= Date.now()) return null;
+  return toSubscriber(row);
 }
