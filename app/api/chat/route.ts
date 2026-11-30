@@ -1,0 +1,714 @@
+import { NextRequest } from 'next/server';
+import { Content, FunctionCall, Part, ThinkingLevel } from '@google/genai';
+import { getGeminiClient } from '@/lib/gemini';
+import { Attachment, GroundingSource, ModelId } from '@/lib/types';
+import { extractDomain } from '@/lib/chat-utils';
+import {
+  buildChatSystemInstruction,
+  ExternalProviderAvailability,
+} from '@/lib/it-training-skills';
+import {
+  executeExternalAiTool,
+  EXTERNAL_AI_FUNCTION_DECLARATIONS,
+  getAlibabaApiKey,
+  getAlibabaEndpoint,
+  getOpenAIApiKey,
+  getOpenAICompatibleTools,
+  getOpenAIEndpoint,
+  getProviderAvailability,
+  mapChatModelForAlibaba,
+  mapChatModelForOpenAI,
+  ProviderAvailability,
+  selectPrimaryChatProvider,
+} from '@/lib/external-ai-tools';
+import {
+  buildDeveloperPaymentPrompt,
+  buildPreTaskAssistantMessage,
+  classifyUserMessageAsTask,
+} from '@/lib/developer-payment';
+import {
+  extractBearerToken,
+  verifyUserSessionToken,
+} from '@/lib/auth-store-server';
+import { resolveRequestOrigin } from '@/lib/sites-store-server';
+
+const MAX_TOOL_ROUNDS = 4;
+const STREAM_TIMEOUT_MS = 60000;
+
+interface IncomingMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  attachments?: Attachment[];
+}
+
+interface ChatRequestBody {
+  messages: IncomingMessage[];
+  modelId: ModelId;
+  webSearch?: boolean;
+  reasonMode?: boolean;
+  deepResearch?: boolean;
+  canvasMode?: boolean;
+  canvasEditContext?: {
+    title: string;
+    language: string;
+    content: string;
+  } | null;
+  customInstructions?: {
+    aboutUser?: string;
+    responseStyle?: string;
+    enabled?: boolean;
+  };
+  memories?: string[];
+  projectInstructions?: string | null;
+  gptSystemPrompt?: string | null;
+}
+
+function buildSystemInstruction(
+  body: ChatRequestBody,
+  externalProviders: ExternalProviderAvailability,
+  isAuthenticatedSubscriber: boolean
+): string {
+  return buildChatSystemInstruction({
+    isAuthenticatedSubscriber,
+    gptSystemPrompt: body.gptSystemPrompt,
+    projectInstructions: body.projectInstructions,
+    customInstructions: body.customInstructions,
+    memories: body.memories,
+    deepResearch: body.deepResearch,
+    canvasMode: body.canvasMode,
+    canvasEditContext: body.canvasEditContext,
+    externalProviders,
+  });
+}
+
+function attachmentToParts(att: Attachment): Part[] {
+  const parts: Part[] = [];
+  if (att.kind === 'image' && att.dataUrl) {
+    const match = att.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (match) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2],
+        },
+      });
+    }
+  } else if (att.kind === 'text' && att.textContent !== undefined) {
+    parts.push({
+      text: `[Attached file: ${att.name}]\n\`\`\`\n${att.textContent.slice(0, 60000)}\n\`\`\``,
+    });
+  } else if (att.dataUrl) {
+    const match = att.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (match && (match[1] === 'application/pdf' || match[1].startsWith('audio/'))) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2],
+        },
+      });
+    } else {
+      parts.push({ text: `[Attached file: ${att.name} (${att.mimeType})]` });
+    }
+  }
+  return parts;
+}
+
+type OpenAICompatibleContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+interface OpenAICompatibleMessage {
+  role: 'system' | 'developer' | 'user' | 'assistant' | 'tool';
+  content: string | OpenAICompatibleContentPart[] | null;
+  tool_calls?: Array<{
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+  }>;
+  tool_call_id?: string;
+}
+
+function buildOpenAICompatibleMessages(
+  messages: IncomingMessage[],
+  systemInstruction: string,
+  provider: 'openai' | 'alibaba_cloud',
+  targetModel: string
+): OpenAICompatibleMessage[] {
+  const systemRole: 'system' | 'developer' =
+    provider === 'openai' && targetModel === 'o3-mini' ? 'developer' : 'system';
+
+  const result: OpenAICompatibleMessage[] = [
+    { role: systemRole, content: systemInstruction },
+  ];
+
+  for (const msg of messages) {
+    if (msg.role === 'assistant') {
+      result.push({ role: 'assistant', content: msg.content || ' ' });
+      continue;
+    }
+
+    const parts: OpenAICompatibleContentPart[] = [];
+    if (msg.attachments && msg.attachments.length > 0) {
+      for (const att of msg.attachments) {
+        if (att.kind === 'image' && att.dataUrl && provider === 'openai' && targetModel !== 'o3-mini') {
+          parts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
+        } else if (att.kind === 'text' && att.textContent !== undefined) {
+          parts.push({
+            type: 'text',
+            text: `[Attached file: ${att.name}]\n\`\`\`\n${att.textContent.slice(0, 60000)}\n\`\`\``,
+          });
+        } else {
+          parts.push({
+            type: 'text',
+            text: `[Attached file: ${att.name} (${att.mimeType})]`,
+          });
+        }
+      }
+    }
+
+    if (msg.content.trim()) {
+      parts.push({ type: 'text', text: msg.content });
+    }
+
+    if (parts.length === 0) {
+      result.push({ role: 'user', content: ' ' });
+    } else if (parts.every((p) => p.type === 'text')) {
+      result.push({
+        role: 'user',
+        content: parts.map((p) => (p as { type: 'text'; text: string }).text).join('\n\n'),
+      });
+    } else {
+      result.push({ role: 'user', content: parts });
+    }
+  }
+
+  return result;
+}
+
+function mapModelAndThinking(body: ChatRequestBody): {
+  model: string;
+  thinkingLevel?: ThinkingLevel;
+} {
+  const { modelId, reasonMode, deepResearch } = body;
+
+  if (modelId === 'gpt-4o-mini' && !reasonMode && !deepResearch) {
+    return { model: 'gemini-3.1-flash-lite' };
+  }
+
+  if (modelId === 'gpt-4.5' || deepResearch) {
+    return { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.XHIGH };
+  }
+
+  if (modelId === 'o3-mini' || reasonMode) {
+    return { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.HIGH };
+  }
+
+  return { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW };
+}
+
+function formatToolProgressNotice(fc: FunctionCall): string {
+  const args = (fc.args || {}) as Record<string, unknown>;
+  if (fc.name === 'create_website_project') {
+    const title = typeof args.title === 'string' ? args.title : 'website';
+    return `\nBuilding & publishing "${title}"...\n`;
+  }
+  if (fc.name === 'run_openai_agents_session') {
+    return '\nStarting OpenAI Agents API coding session...\n';
+  }
+  if (fc.name === 'delegate_to_openai') {
+    const targetModel = typeof args.model === 'string' ? args.model : 'gpt-4o-mini';
+    return `\nDelegating subtask to OpenAI API (${targetModel})...\n`;
+  }
+  if (fc.name === 'delegate_to_alibaba_cloud') {
+    const targetModel = typeof args.model === 'string' ? args.model : 'qwen-plus';
+    return `\nDelegating subtask to Alibaba Cloud API (${targetModel})...\n`;
+  }
+  if (fc.name === 'check_external_provider_status') {
+    return '\nChecking AI provider configuration...\n';
+  }
+  return `\nRunning backend tool (${fc.name || 'external'})...\n`;
+}
+
+async function runOpenAICompatibleStream(params: {
+  provider: 'openai' | 'alibaba_cloud';
+  body: ChatRequestBody;
+  systemInstruction: string;
+  availability: ProviderAvailability;
+  ownerUserId?: string;
+  requestOrigin: string;
+  send: (payload: Record<string, unknown>) => void;
+}) {
+  const { provider, body, systemInstruction, availability, ownerUserId, requestOrigin, send } = params;
+
+  const regionExplicit = Boolean((process.env.ALIBABA_CLOUD_REGION || '').trim());
+  const alibabaEndpoints = regionExplicit
+    ? [getAlibabaEndpoint(availability.alibabaRegion)]
+    : [
+        getAlibabaEndpoint(availability.alibabaRegion),
+        getAlibabaEndpoint(availability.alibabaRegion === 'intl' ? 'cn' : 'intl'),
+      ];
+
+  const apiKey = provider === 'openai' ? getOpenAIApiKey() : getAlibabaApiKey();
+  const targetModel =
+    provider === 'openai'
+      ? mapChatModelForOpenAI(body.modelId, {
+          reasonMode: body.reasonMode,
+          deepResearch: body.deepResearch,
+        })
+      : mapChatModelForAlibaba(body.modelId, {
+          reasonMode: body.reasonMode,
+          deepResearch: body.deepResearch,
+        });
+
+  const apiMessages = buildOpenAICompatibleMessages(
+    body.messages,
+    systemInstruction,
+    provider,
+    targetModel
+  );
+  const tools = getOpenAICompatibleTools(provider, availability);
+
+  let activeEndpoint = provider === 'openai' ? getOpenAIEndpoint() : alibabaEndpoints[0];
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    let resp = await fetch(activeEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: targetModel,
+        messages: apiMessages,
+        stream: true,
+        ...(tools.length > 0 ? { tools } : {}),
+      }),
+      signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
+    });
+
+    if (
+      provider === 'alibaba_cloud' &&
+      resp.status === 401 &&
+      round === 0 &&
+      alibabaEndpoints.length > 1
+    ) {
+      activeEndpoint = alibabaEndpoints[1];
+      resp = await fetch(activeEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: targetModel,
+          messages: apiMessages,
+          stream: true,
+          ...(tools.length > 0 ? { tools } : {}),
+        }),
+        signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
+      });
+    }
+
+    if (!resp.ok) {
+      const errData = (await resp.json().catch(() => ({}))) as {
+        error?: { message?: string };
+        message?: string;
+      };
+      const label = provider === 'openai' ? 'OpenAI API' : 'Alibaba Cloud API';
+      throw new Error(
+        errData.error?.message || errData.message || `${label} returned status ${resp.status}.`
+      );
+    }
+
+    const reader = resp.body?.getReader();
+    if (!reader) {
+      throw new Error('Upstream response stream unavailable.');
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let assistantText = '';
+    const toolCallMap = new Map<
+      number,
+      { id: string; type: 'function'; function: { name: string; arguments: string } }
+    >();
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) continue;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === '[DONE]') continue;
+
+        let parsed: {
+          choices?: Array<{
+            delta?: {
+              content?: string | null;
+              reasoning_content?: string | null;
+              tool_calls?: Array<{
+                index?: number;
+                id?: string;
+                function?: { name?: string; arguments?: string };
+              }>;
+            };
+          }>;
+          error?: { message?: string };
+        };
+        try {
+          parsed = JSON.parse(dataStr);
+        } catch {
+          continue;
+        }
+
+        if (parsed.error?.message) {
+          throw new Error(parsed.error.message);
+        }
+
+        const delta = parsed.choices?.[0]?.delta;
+        if (!delta) continue;
+
+        if (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length > 0) {
+          send({ type: 'thought', text: delta.reasoning_content });
+        }
+
+        if (typeof delta.content === 'string' && delta.content.length > 0) {
+          assistantText += delta.content;
+          send({ type: 'delta', text: delta.content });
+        }
+
+        if (Array.isArray(delta.tool_calls)) {
+          for (const tc of delta.tool_calls) {
+            const idx = typeof tc.index === 'number' ? tc.index : 0;
+            const existing = toolCallMap.get(idx) || {
+              id: tc.id || `call_${idx}_${Date.now()}`,
+              type: 'function' as const,
+              function: { name: '', arguments: '' },
+            };
+            if (tc.id) existing.id = tc.id;
+            if (tc.function?.name) existing.function.name += tc.function.name;
+            if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+            toolCallMap.set(idx, existing);
+          }
+        }
+      }
+    }
+
+    const pendingToolCalls = Array.from(toolCallMap.values()).filter((tc) => tc.function.name);
+    if (pendingToolCalls.length === 0) {
+      break;
+    }
+
+    apiMessages.push({
+      role: 'assistant',
+      content: assistantText || null,
+      tool_calls: pendingToolCalls,
+    });
+
+    for (const tc of pendingToolCalls) {
+      let parsedArgs: Record<string, unknown> = {};
+      try {
+        parsedArgs = JSON.parse(tc.function.arguments || '{}') as Record<string, unknown>;
+      } catch {
+        parsedArgs = {};
+      }
+      send({
+        type: 'thought',
+        text: formatToolProgressNotice({ id: tc.id, name: tc.function.name, args: parsedArgs }),
+      });
+      const toolResult = await executeExternalAiTool(tc.function.name, parsedArgs, {
+        ownerUserId,
+        requestOrigin,
+      });
+      if (toolResult.ok && toolResult.details?.site) {
+        send({ type: 'generated_site', site: toolResult.details.site });
+      }
+      apiMessages.push({
+        role: 'tool',
+        tool_call_id: tc.id,
+        content: JSON.stringify(toolResult),
+      });
+    }
+  }
+}
+
+export async function POST(req: NextRequest) {
+  let body: ChatRequestBody;
+  try {
+    body = (await req.json()) as ChatRequestBody;
+  } catch {
+    return new Response(JSON.stringify({ error: 'Invalid JSON request body.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  if (!body.messages || body.messages.length === 0) {
+    return new Response(JSON.stringify({ error: 'Messages array is required.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (payload: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      };
+
+      try {
+        const availability = getProviderAvailability();
+        const latestUserMessage = [...body.messages].reverse().find((m) => m.role === 'user');
+        const latestUserMsg = latestUserMessage?.content || '';
+        const isTaskRequest = classifyUserMessageAsTask({
+          text: latestUserMsg,
+          attachments: latestUserMessage?.attachments,
+          webSearch: body.webSearch,
+          deepResearch: body.deepResearch,
+          canvasMode: body.canvasMode,
+          reasonMode: body.reasonMode,
+        });
+
+        const bearerToken = extractBearerToken(req.headers.get('authorization'));
+        const authenticatedSubscriber = verifyUserSessionToken(bearerToken);
+
+        if (isTaskRequest && !authenticatedSubscriber) {
+          send({
+            type: 'delta',
+            text: buildPreTaskAssistantMessage({ userText: latestUserMsg }),
+          });
+          send({
+            type: 'developer_payment',
+            payment: buildDeveloperPaymentPrompt({
+              userText: latestUserMsg,
+              stage: 'subscription_required',
+            }),
+          });
+          send({ type: 'done' });
+          return;
+        }
+
+        const primaryProvider = selectPrimaryChatProvider({
+          availability,
+          userText: latestUserMsg,
+        });
+
+        if (primaryProvider === 'none') {
+          throw new Error(
+            'No AI provider API key is configured on the server. Add at least one key in Settings > Secrets: GEMINI_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
+          );
+        }
+
+        const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
+        const systemInstruction = buildSystemInstruction(
+          body,
+          availability,
+          Boolean(authenticatedSubscriber)
+        );
+
+        if (primaryProvider === 'openai' || primaryProvider === 'alibaba_cloud') {
+          await runOpenAICompatibleStream({
+            provider: primaryProvider,
+            body,
+            systemInstruction,
+            availability,
+            ownerUserId: authenticatedSubscriber?.userId,
+            requestOrigin,
+            send,
+          });
+          if (isTaskRequest && authenticatedSubscriber) {
+            send({
+              type: 'developer_payment',
+              payment: buildDeveloperPaymentPrompt({
+                userText: latestUserMsg,
+                userEmail: authenticatedSubscriber.email,
+                stage: 'paid',
+              }),
+            });
+          }
+          send({ type: 'done' });
+          return;
+        }
+
+        const ai = getGeminiClient();
+        const { model, thinkingLevel } = mapModelAndThinking(body);
+
+        const contents: Content[] = body.messages.map((msg) => {
+          const parts: Part[] = [];
+          if (msg.attachments && msg.attachments.length > 0) {
+            for (const att of msg.attachments) {
+              parts.push(...attachmentToParts(att));
+            }
+          }
+          if (msg.content.trim()) {
+            parts.push({ text: msg.content });
+          } else if (parts.length === 0) {
+            parts.push({ text: ' ' });
+          }
+          return {
+            role: msg.role === 'assistant' ? 'model' : 'user',
+            parts,
+          };
+        });
+
+        const useSearch = Boolean(body.webSearch || body.deepResearch);
+        const config: Record<string, unknown> = {
+          systemInstruction,
+        };
+
+        if (thinkingLevel && model === 'gemini-4-hydrogen') {
+          config.thinkingConfig = {
+            thinkingLevel,
+            includeThoughts: Boolean(
+              body.reasonMode ||
+                body.modelId === 'o3-mini' ||
+                body.modelId === 'gpt-4.5' ||
+                body.deepResearch
+            ),
+          };
+        }
+
+        if (authenticatedSubscriber) {
+          if (useSearch) {
+            config.tools = [
+              { googleSearch: {} },
+              { functionDeclarations: EXTERNAL_AI_FUNCTION_DECLARATIONS },
+            ];
+            config.toolConfig = { includeServerSideToolInvocations: true };
+          } else {
+            config.tools = [{ functionDeclarations: EXTERNAL_AI_FUNCTION_DECLARATIONS }];
+          }
+        }
+
+        const sourceMap = new Map<string, GroundingSource>();
+        const conversationContents: Content[] = [...contents];
+
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+          const responseStream = await ai.models.generateContentStream({
+            model,
+            contents: conversationContents,
+            config,
+          });
+
+          const modelParts: Part[] = [];
+          const pendingFunctionCalls: FunctionCall[] = [];
+
+          for await (const chunk of responseStream) {
+            const candidate = chunk.candidates?.[0];
+            const parts = candidate?.content?.parts;
+
+            if (parts && parts.length > 0) {
+              for (const part of parts) {
+                modelParts.push(part);
+                const p = part as Part & { thought?: boolean };
+
+                if (p.functionCall) {
+                  pendingFunctionCalls.push(p.functionCall);
+                }
+
+                if (typeof p.text === 'string' && p.text.length > 0) {
+                  if (p.thought) {
+                    send({ type: 'thought', text: p.text });
+                  } else {
+                    send({ type: 'delta', text: p.text });
+                  }
+                }
+              }
+            } else if (typeof chunk.text === 'string' && chunk.text.length > 0) {
+              modelParts.push({ text: chunk.text });
+              send({ type: 'delta', text: chunk.text });
+            }
+
+            const groundingChunks = candidate?.groundingMetadata?.groundingChunks;
+            if (groundingChunks && Array.isArray(groundingChunks)) {
+              for (const gc of groundingChunks) {
+                const web = (gc as { web?: { uri?: string; title?: string } }).web;
+                if (web?.uri && !sourceMap.has(web.uri)) {
+                  sourceMap.set(web.uri, {
+                    url: web.uri,
+                    title: web.title || extractDomain(web.uri),
+                    domain: extractDomain(web.uri),
+                  });
+                }
+              }
+            }
+          }
+
+          if (pendingFunctionCalls.length === 0) {
+            break;
+          }
+
+          const functionResponseParts: Part[] = [];
+          for (const fc of pendingFunctionCalls) {
+            send({ type: 'thought', text: formatToolProgressNotice(fc) });
+            const toolResult = await executeExternalAiTool(
+              fc.name || '',
+              (fc.args || {}) as Record<string, unknown>,
+              {
+                ownerUserId: authenticatedSubscriber?.userId,
+                requestOrigin,
+              }
+            );
+            if (toolResult.ok && toolResult.details?.site) {
+              send({ type: 'generated_site', site: toolResult.details.site });
+            }
+            functionResponseParts.push({
+              functionResponse: {
+                id: fc.id,
+                name: fc.name || 'external_tool',
+                response: toolResult as unknown as Record<string, unknown>,
+              },
+            });
+          }
+
+          conversationContents.push({
+            role: 'model',
+            parts: modelParts,
+          });
+          conversationContents.push({
+            role: 'user',
+            parts: functionResponseParts,
+          });
+        }
+
+        if (sourceMap.size > 0) {
+          send({ type: 'sources', sources: Array.from(sourceMap.values()) });
+        }
+
+        if (isTaskRequest && authenticatedSubscriber) {
+          send({
+            type: 'developer_payment',
+            payment: buildDeveloperPaymentPrompt({
+              userText: latestUserMsg,
+              userEmail: authenticatedSubscriber.email,
+              stage: 'paid',
+            }),
+          });
+        }
+
+        send({ type: 'done' });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to generate response.';
+        send({ type: 'error', error: message });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
+}

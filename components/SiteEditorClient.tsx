@@ -1,0 +1,479 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Code2,
+  Copy,
+  Download,
+  KeyRound,
+  Loader2,
+  Monitor,
+  RefreshCw,
+  Save,
+  Smartphone,
+  Sparkles,
+} from 'lucide-react';
+import { AuthenticatedSubscriber } from '@/lib/types';
+import SubscriberAuthModal from './SubscriberAuthModal';
+
+interface SiteEditorClientProps {
+  siteId: string;
+  initialTitle: string;
+  initialDescription: string;
+  initialHtml: string;
+  initialCss: string;
+  initialJs: string;
+  previewPath: string;
+  editorPath: string;
+}
+
+type EditorFileTab = 'html' | 'css' | 'js';
+
+function buildClientPreviewDoc(title: string, html: string, css: string, js: string): string {
+  const rawHtml = html.trim();
+  const trimmedCss = css.trim();
+  const trimmedJs = js.trim();
+  const styleBlock = trimmedCss ? `<style>\n${trimmedCss}\n</style>` : '';
+  const scriptBlock = trimmedJs ? `<script>\n${trimmedJs}\n</script>` : '';
+
+  if (/<html[\s>]/i.test(rawHtml)) {
+    let doc = rawHtml;
+    if (styleBlock) {
+      doc = /<\/head>/i.test(doc)
+        ? doc.replace(/<\/head>/i, `${styleBlock}\n</head>`)
+        : `${styleBlock}\n${doc}`;
+    }
+    if (scriptBlock) {
+      doc = /<\/body>/i.test(doc)
+        ? doc.replace(/<\/body>/i, `${scriptBlock}\n</body>`)
+        : `${doc}\n${scriptBlock}`;
+    }
+    return doc;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title.replace(/</g, '&lt;')}</title>
+  ${styleBlock}
+</head>
+<body>
+${rawHtml}
+${scriptBlock}
+</body>
+</html>`;
+}
+
+export default function SiteEditorClient({
+  siteId,
+  initialTitle,
+  initialDescription,
+  initialHtml,
+  initialCss,
+  initialJs,
+  previewPath,
+  editorPath,
+}: SiteEditorClientProps) {
+  const [title, setTitle] = useState(initialTitle);
+  const [description] = useState(initialDescription);
+  const [html, setHtml] = useState(initialHtml);
+  const [css, setCss] = useState(initialCss);
+  const [js, setJs] = useState(initialJs);
+  const [activeTab, setActiveTab] = useState<EditorFileTab>('html');
+  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [frameKey, setFrameKey] = useState(0);
+
+  // Authentication held strictly in React state (never localStorage)
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [subscriber, setSubscriber] = useState<AuthenticatedSubscriber | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiEditing, setAiEditing] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<'preview' | 'editor' | null>(null);
+
+  const assembledDoc = useMemo(
+    () => buildClientPreviewDoc(title, html, css, js),
+    [title, html, css, js]
+  );
+
+  const handleCopyUrl = async (kind: 'preview' | 'editor') => {
+    const path = kind === 'preview' ? previewPath : editorPath;
+    const full = typeof window !== 'undefined' ? `${window.location.origin}${path}` : path;
+    try {
+      await navigator.clipboard.writeText(full);
+      setCopiedLink(kind);
+      setTimeout(() => setCopiedLink(null), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleDownloadHtml = () => {
+    const blob = new Blob([assembledDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${siteId}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSave = async (overrideToken?: string) => {
+    const tokenToUse = overrideToken || sessionToken;
+    if (!tokenToUse) {
+      setAuthModalOpen(true);
+      return;
+    }
+
+    setSaving(true);
+    setSaveError(null);
+    setSaveNotice(null);
+    try {
+      const resp = await fetch(`/api/sites/${encodeURIComponent(siteId)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenToUse}`,
+        },
+        body: JSON.stringify({ title, description, html, css, js }),
+      });
+      const data = (await resp.json()) as { error?: string };
+      if (!resp.ok) {
+        if (resp.status === 401) {
+          setSessionToken(null);
+          setSubscriber(null);
+          setAuthModalOpen(true);
+        }
+        setSaveError(data.error || 'Unable to save changes.');
+        return;
+      }
+      setSaveNotice('Saved & published to Preview link');
+      setTimeout(() => setSaveNotice(null), 2500);
+    } catch {
+      setSaveError('Network error while saving changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAiEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiPrompt.trim()) return;
+    if (!sessionToken) {
+      setAuthModalOpen(true);
+      return;
+    }
+
+    setAiEditing(true);
+    setSaveError(null);
+    setSaveNotice(null);
+    try {
+      const resp = await fetch(`/api/sites/${encodeURIComponent(siteId)}/ai-edit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        },
+        body: JSON.stringify({
+          instruction: aiPrompt.trim(),
+          html,
+          css,
+          js,
+        }),
+      });
+      const data = (await resp.json()) as {
+        site?: { title: string; html: string; css: string; js: string };
+        summary?: string;
+        error?: string;
+      };
+      if (!resp.ok || !data.site) {
+        if (resp.status === 401) {
+          setSessionToken(null);
+          setSubscriber(null);
+          setAuthModalOpen(true);
+        }
+        setSaveError(data.error || 'AI edit failed.');
+        return;
+      }
+
+      setTitle(data.site.title);
+      setHtml(data.site.html);
+      setCss(data.site.css);
+      setJs(data.site.js);
+      setAiPrompt('');
+      setFrameKey((k) => k + 1);
+      setSaveNotice(data.summary || 'Updated with AI');
+      setTimeout(() => setSaveNotice(null), 3000);
+    } catch {
+      setSaveError('Network error during AI edit.');
+    } finally {
+      setAiEditing(false);
+    }
+  };
+
+  const currentCode = activeTab === 'html' ? html : activeTab === 'css' ? css : js;
+  const handleCodeChange = (val: string) => {
+    if (activeTab === 'html') setHtml(val);
+    else if (activeTab === 'css') setCss(val);
+    else setJs(val);
+  };
+
+  return (
+    <div className="min-h-screen h-screen flex flex-col bg-[#FAFAFA] dark:bg-[#171717] text-[#0D0D0D] dark:text-[#ECECEC]">
+      <header className="h-14 px-4 border-b border-[#E5E5E5] dark:border-[#2F2F2F] bg-white dark:bg-[#1E1E1E] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Chat</span>
+          </Link>
+          <div className="h-4 w-px bg-[#E5E5E5] dark:bg-[#3A3A3A]" />
+          <Code2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label="Website title"
+            className="min-w-0 max-w-[200px] sm:max-w-[280px] bg-transparent text-sm font-semibold text-[#0D0D0D] dark:text-white focus:outline-none focus:underline truncate"
+          />
+          <span className="hidden lg:inline-block text-[11px] font-mono text-[#737373] dark:text-[#9B9B9B]">
+            Website Editor
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleCopyUrl('editor')}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] text-xs font-medium hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
+          >
+            {copiedLink === 'editor' ? (
+              <Check className="w-3.5 h-3.5 text-[#16A34A]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            <span>Copy Editor Link</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadHtml}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] text-xs font-medium hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
+            title="Download single HTML file"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Export HTML</span>
+          </button>
+
+          <Link
+            href={previewPath}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="editor-open-preview-link"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] text-xs font-medium hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
+          >
+            <span>Open Preview</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+
+          <button
+            type="button"
+            data-testid="editor-save-btn"
+            disabled={saving}
+            onClick={() => void handleSave()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium whitespace-nowrap disabled:opacity-60"
+          >
+            {saving ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : sessionToken ? (
+              <Save className="w-3.5 h-3.5" />
+            ) : (
+              <KeyRound className="w-3.5 h-3.5" />
+            )}
+            <span>{sessionToken ? 'Save & Publish' : 'Sign in to Save'}</span>
+          </button>
+        </div>
+      </header>
+
+      {(saveNotice || saveError) && (
+        <div
+          className={`px-4 py-2 text-xs font-medium flex items-center justify-between border-b ${
+            saveError
+              ? 'bg-[#FEF2F2] dark:bg-[#2C1515] text-[#B91C1C] dark:text-[#FCA5A5] border-[#FCA5A5] dark:border-[#7F1D1D]'
+              : 'bg-[#F0FDF4] dark:bg-[#14291D] text-[#15803D] dark:text-[#4ADE80] border-[#BBF7D0] dark:border-[#166534]'
+          }`}
+        >
+          <span>{saveError || saveNotice}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setSaveError(null);
+              setSaveNotice(null);
+            }}
+            className="underline ml-4"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2">
+        {/* Left: Multi-file Code Editor + AI Edit prompt */}
+        <section className="flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FFFFFF] dark:bg-[#191919]">
+          <div className="h-10 px-3 border-b border-[#E5E5E5] dark:border-[#2F2F2F] flex items-center justify-between gap-2 bg-[#FAFAFA] dark:bg-[#212121]">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'html', label: 'index.html' },
+                  { id: 'css', label: 'styles.css' },
+                  { id: 'js', label: 'script.js' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3 py-1 rounded-md text-xs font-mono transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-white dark:bg-[#2F2F2F] text-[#0D0D0D] dark:text-white font-semibold border border-[#E5E5E5] dark:border-[#3F3F3F]'
+                      : 'text-[#6B6B6B] dark:text-[#A3A3A3] hover:text-[#0D0D0D] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-mono text-[#737373] dark:text-[#9B9B9B]">
+              {currentCode.length.toLocaleString()} chars
+            </span>
+          </div>
+
+          <textarea
+            value={currentCode}
+            onChange={(e) => handleCodeChange(e.target.value)}
+            spellCheck={false}
+            data-testid="site-editor-code-textarea"
+            aria-label={`${activeTab.toUpperCase()} source code`}
+            className="flex-1 w-full resize-none p-4 font-mono text-xs leading-6 bg-[#FFFFFF] dark:bg-[#191919] text-[#0D0D0D] dark:text-[#ECECEC] focus:outline-none"
+          />
+
+          <form
+            onSubmit={(e) => void handleAiEdit(e)}
+            className="p-3 border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] flex items-center gap-2"
+          >
+            <Sparkles className="w-4 h-4 text-[#16A34A] shrink-0" />
+            <input
+              type="text"
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="Ask AI to edit this website (e.g. Change colors or add pricing section)..."
+              className="flex-1 min-w-0 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#171717] px-3 py-2 text-xs text-[#0D0D0D] dark:text-white placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#16A34A]"
+            />
+            <button
+              type="submit"
+              disabled={aiEditing || !aiPrompt.trim()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D0D0D] dark:bg-white text-white dark:text-[#0D0D0D] text-xs font-medium hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+            >
+              {aiEditing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+              <span>Apply with AI</span>
+            </button>
+          </form>
+        </section>
+
+        {/* Right: Live Sandboxed Preview */}
+        <section className="flex flex-col min-h-0 bg-[#F3F4F6] dark:bg-[#121212]">
+          <div className="h-10 px-3 border-b border-[#E5E5E5] dark:border-[#2F2F2F] flex items-center justify-between gap-2 bg-[#FAFAFA] dark:bg-[#212121]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-medium text-[#5D5D5D] dark:text-[#B4B4B4]">
+                Live Preview
+              </span>
+              <span className="text-[11px] font-mono text-[#737373] truncate">{previewPath}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyUrl('preview')}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]"
+              >
+                {copiedLink === 'preview' ? (
+                  <Check className="w-3 h-3 text-[#16A34A]" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>Copy URL</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewport(viewport === 'desktop' ? 'mobile' : 'desktop')}
+                className="p-1 rounded-md text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]"
+                aria-label="Toggle mobile preview"
+                title="Toggle Desktop / Mobile"
+              >
+                {viewport === 'desktop' ? (
+                  <Smartphone className="w-3.5 h-3.5" />
+                ) : (
+                  <Monitor className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFrameKey((k) => k + 1)}
+                className="p-1 rounded-md text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]"
+                aria-label="Refresh preview"
+                title="Refresh preview"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-auto flex items-stretch justify-center p-3">
+            <div
+              className={`bg-white rounded-xl border border-[#E5E5E5] dark:border-[#2F2F2F] shadow-xs overflow-hidden transition-all ${
+                viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full h-full'
+              }`}
+            >
+              <iframe
+                key={frameKey}
+                title={`${title} Editor Preview`}
+                data-testid="site-editor-preview-iframe"
+                sandbox="allow-scripts allow-forms allow-modals"
+                srcDoc={assembledDoc}
+                className="w-full h-full min-h-[420px] border-0 bg-white"
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <SubscriberAuthModal
+        isOpen={authModalOpen}
+        subscriber={subscriber}
+        pendingTaskNotice={false}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={({ token, user }) => {
+          setSessionToken(token);
+          setSubscriber(user);
+          void handleSave(token);
+        }}
+        onSignOut={() => {
+          setSessionToken(null);
+          setSubscriber(null);
+        }}
+      />
+    </div>
+  );
+}
