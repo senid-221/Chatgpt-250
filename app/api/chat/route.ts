@@ -277,7 +277,12 @@ async function requestWithAiRetry(
 type CompatibleChatProvider = 'openai' | 'alibaba_cloud' | CompatibleProviderId;
 
 function getFallbackProviders(availability: ProviderAvailability): CompatibleChatProvider[] {
-  const providers: CompatibleChatProvider[] = getConfiguredCompatibleProviders().map((item) => item.id);
+  const providers: CompatibleChatProvider[] = getConfiguredCompatibleProviders()
+    .filter((item) => {
+      if (item.freeTier !== 'paid-or-trial') return true;
+      return process.env[`${item.id.toUpperCase()}_ALLOW_PAID_FALLBACK'] === 'true';
+    })
+    .map((item) => item.id);
   if (availability.openaiConfigured) providers.push('openai');
   if (availability.alibabaCloudConfigured) providers.push('alibaba_cloud');
   return [...new Set(providers)];
