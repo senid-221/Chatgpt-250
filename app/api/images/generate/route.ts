@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 const IMAGE_MODEL = 'gemini-2.5-flash-image';
 const MAX_PROMPT_LENGTH = 4000;
-const MAX_SOURCE_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_SOURCE_IMAGE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_ASPECT_RATIOS = new Set([
   '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9',
 ]);
@@ -85,10 +85,10 @@ export async function POST(request: NextRequest) {
   const sourceImage = parseImageDataUrl(body.sourceImage);
 
   if (mode === 'edit' && !sourceImage) {
-    return jsonError('Upload a PNG, JPEG, or WebP image to edit (maximum 8 MB).', 400);
+    return jsonError('Upload a PNG, JPEG, or WebP image to edit (maximum 3 MB).', 400);
   }
   if (body.sourceImage && !sourceImage) {
-    return jsonError('The source image must be a valid PNG, JPEG, or WebP data URL under 8 MB.', 400);
+    return jsonError('The source image must be a valid PNG, JPEG, or WebP data URL under 3 MB.', 400);
   }
 
   const imagePrompt = [
