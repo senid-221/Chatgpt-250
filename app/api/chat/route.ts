@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { Content, FunctionCall, Part, ThinkingLevel } from '@google/genai';
 import { getGeminiClient } from '@/lib/gemini';
+import { formatAiError, isRetryableHttpStatus, isTransientAiError, withAiRetry } from '@/lib/ai-resilience';
 import { Attachment, GroundingSource, ModelId } from '@/lib/types';
 import { extractDomain } from '@/lib/chat-utils';
 import { buildAitmplSkillContext } from '@/lib/aitmpl-catalog';
@@ -230,6 +231,50 @@ function formatToolProgressNotice(fc: FunctionCall): string {
   return `\nRunning backend tool (${fc.name || 'external'})...\n`;
 }
 
+async function requestWithAiRetry(
+  endpoint: string,
+  init: RequestInit,
+  provider: 'openai' | 'alibaba_cloud',
+  send: (payload: Record<string, unknown>) => void
+): Promise<Response> {
+  return withAiRetry(async () => {
+    const response = await fetch(endpoint, init);
+    if (!response.ok && isRetryableHttpStatus(response.status)) {
+      const payload = (await response.clone().json().catch(() => ({}))) as {
+        error?: { message?: string };
+        message?: string;
+      };
+      const label = provider === 'openai' ? 'OpenAI API' : 'Alibaba Cloud API';
+      const error = new Error(
+        payload.error?.message || payload.message || `${label} returned status ${response.status}.`
+      );
+      Object.assign(error, { status: response.status });
+      throw error;
+    }
+    return response;
+  }, {
+    onRetry: (attempt, delayMs) => {
+      send({
+        type: 'thought',
+        text: `\\nAI provider is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\\n`,
+      });
+    },
+  });
+}
+
+function getFallbackProvider(
+  primary: 'gemini' | 'openai' | 'alibaba_cloud',
+  availability: ProviderAvailability
+): 'openai' | 'alibaba_cloud' | null {
+  if (primary === 'gemini') {
+    if (availability.openaiConfigured) return 'openai';
+    if (availability.alibabaCloudConfigured) return 'alibaba_cloud';
+  }
+  if (primary === 'openai' && availability.alibabaCloudConfigured) return 'alibaba_cloud';
+  if (primary === 'alibaba_cloud' && availability.openaiConfigured) return 'openai';
+  return null;
+}
+
 async function runOpenAICompatibleStream(params: {
   provider: 'openai' | 'alibaba_cloud';
   body: ChatRequestBody;
@@ -272,7 +317,7 @@ async function runOpenAICompatibleStream(params: {
   let activeEndpoint = provider === 'openai' ? getOpenAIEndpoint() : alibabaEndpoints[0];
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    let resp = await fetch(activeEndpoint, {
+    let resp = await requestWithAiRetry(activeEndpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -285,7 +330,7 @@ async function runOpenAICompatibleStream(params: {
         ...(tools.length > 0 ? { tools } : {}),
       }),
       signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
-    });
+    }, provider, send);
 
     if (
       provider === 'alibaba_cloud' &&
@@ -294,7 +339,7 @@ async function runOpenAICompatibleStream(params: {
       alibabaEndpoints.length > 1
     ) {
       activeEndpoint = alibabaEndpoints[1];
-      resp = await fetch(activeEndpoint, {
+      resp = await requestWithAiRetry(activeEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -307,7 +352,7 @@ async function runOpenAICompatibleStream(params: {
           ...(tools.length > 0 ? { tools } : {}),
         }),
         signal: AbortSignal.timeout(STREAM_TIMEOUT_MS),
-      });
+      }, provider, send);
     }
 
     if (!resp.ok) {
@@ -597,11 +642,53 @@ export async function POST(req: NextRequest) {
         const conversationContents: Content[] = [...contents];
 
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-          const responseStream = await ai.models.generateContentStream({
-            model,
-            contents: conversationContents,
-            config,
-          });
+          let responseStream: Awaited<ReturnType<typeof ai.models.generateContentStream>>;
+          try {
+            responseStream = await withAiRetry(
+              () => ai.models.generateContentStream({
+                model,
+                contents: conversationContents,
+                config,
+              }),
+              {
+                onRetry: (attempt, delayMs) => {
+                  send({
+                    type: 'thought',
+                    text: `\\nGemini is temporarily busy. Retrying in ${Math.ceil(delayMs / 1000)} seconds (attempt ${attempt}/3)...\\n`,
+                  });
+                },
+              }
+            );
+          } catch (error) {
+            const fallbackProvider = getFallbackProvider('gemini', availability);
+            if (!fallbackProvider || !isTransientAiError(error)) throw error;
+
+            send({
+              type: 'thought',
+              text: `\\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\\n`,
+            });
+            await runOpenAICompatibleStream({
+              provider: fallbackProvider,
+              body,
+              systemInstruction,
+              availability,
+              ownerUserId: authenticatedSubscriber?.userId,
+              requestOrigin,
+              send,
+            });
+            if (isTaskRequest && authenticatedSubscriber) {
+              send({
+                type: 'developer_payment',
+                payment: buildDeveloperPaymentPrompt({
+                  userText: latestUserMsg,
+                  userEmail: authenticatedSubscriber.email,
+                  stage: 'paid',
+                }),
+              });
+            }
+            send({ type: 'done' });
+            return;
+          }
 
           const modelParts: Part[] = [];
           const pendingFunctionCalls: FunctionCall[] = [];
@@ -701,7 +788,7 @@ export async function POST(req: NextRequest) {
 
         send({ type: 'done' });
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to generate response.';
+        const message = formatAiError(err);
         send({ type: 'error', error: message });
       } finally {
         controller.close();
