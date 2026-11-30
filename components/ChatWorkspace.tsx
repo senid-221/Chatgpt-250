@@ -948,7 +948,7 @@ export default function ChatWorkspace() {
                       Temporary Chat
                     </h1>
                     <p className="text-sm text-[#5D5D5D] dark:text-[#B4B4B4]">
-                      This chat won&apos;t appear in your history, use or update ChatGPT&apos;s
+                      This chat won&apos;t appear in your history, use or update Hoziana&apos;s
                       memory, or be used to train our models.
                     </p>
                   </div>
@@ -1077,7 +1077,7 @@ export default function ChatWorkspace() {
                   onOpenVoiceMode={() => setVoiceModalOpen(true)}
                 />
                 <p className="text-center text-[11.5px] text-[#737373] dark:text-[#9B9B9B] mt-2">
-                  ChatGPT can make mistakes. Check important info.
+                  Hoziana can make mistakes. Check important info.
                 </p>
               </div>
             </>
@@ -1232,7 +1232,7 @@ export default function ChatWorkspace() {
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = 'chatgpt-conversations-export.json';
+          a.download = 'hoziana-conversations-export.json';
           a.click();
           URL.revokeObjectURL(url);
         }}

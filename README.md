@@ -1,8 +1,8 @@
-# ChatGPT — AI Workspace
+# Hoziana — AI Workspace
 
 A Next.js application for a conversational AI workspace, with streaming AI responses, chat history, projects, custom GPT-style assistants, voice features, and an AI-powered website builder.
 
-> This repository contains an application named **ChatGPT** in its UI metadata. It is an independent project; it is not presented as an official OpenAI product.
+> This repository contains an application named **Hoziana** in its UI metadata. It is an independent project; it is not presented as an official OpenAI product.
 
 ## Features
 

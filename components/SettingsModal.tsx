@@ -282,7 +282,7 @@ export default function SettingsModal({
 
                   <div>
                     <label className="block text-xs font-medium text-[#5D5D5D] dark:text-[#B4B4B4] mb-1">
-                      What would you like ChatGPT to know about you?
+                      What would you like Hoziana to know about you?
                     </label>
                     <textarea
                       rows={3}
