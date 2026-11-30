@@ -5,12 +5,14 @@ import {
   ANNUAL_SUBSCRIPTION_FRW,
   generateStrongPassword,
   generateUserId,
-  hashPassword,
   isValidEmail,
+} from '@/lib/auth-store-server';
+import {
+  hashPassword,
   verifyPasswordHash,
   createUserSessionToken,
   verifyUserSessionIdentity,
-} from '@/lib/auth-store-server';
+} from '@/lib/auth-crypto';
 import type { AuthenticatedSubscriber } from '@/lib/types';
 
 type Sql = ReturnType<typeof neon>;
