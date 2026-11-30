@@ -30,7 +30,7 @@ Body:
 
 ## Edit an uploaded image
 
-Send a PNG, JPEG, or WebP image as a base64 data URL. Source image limit: 8 MB.
+Send a PNG, JPEG, or WebP image as a base64 data URL. Source image limit: 3 MB (to stay within typical serverless request-body limits).
 
 ```json
 {
