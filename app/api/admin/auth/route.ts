@@ -4,7 +4,7 @@ import {
   extractBearerToken,
   verifyAdminPasscode,
   verifyAdminSessionToken,
-} from '@/lib/auth-store-server';
+} from '@/lib/auth-crypto';
 
 export const runtime = 'nodejs';
 
