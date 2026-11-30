@@ -1,5 +1,5 @@
 {
-  "name": "ChatGPT",
+  "name": "Hoziana",
   "description": "Conversational AI workspace with streaming responses, web search, reasoning, canvas editing, voice mode, projects, and custom GPTs.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

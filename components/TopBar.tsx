@@ -103,7 +103,7 @@ export default function TopBar({
             aria-label={`Select model, current ${currentModel.name}`}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[17px] font-semibold text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] transition-colors whitespace-nowrap"
           >
-            <span>{activeGpt ? activeGpt.name : 'ChatGPT'}</span>
+            <span>{activeGpt ? activeGpt.name : 'Hoziana'}</span>
             <span className="text-sm font-medium text-[#737373] dark:text-[#9B9B9B]">
               {currentModel.id === 'gpt-4o' ? '4o' : currentModel.shortName}
             </span>

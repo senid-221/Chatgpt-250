@@ -17,18 +17,18 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'ChatGPT',
+  title: 'Hoziana',
   description:
     'Conversational AI workspace with streaming responses, web search, reasoning, canvas editing, voice mode, projects, and custom GPTs.',
   openGraph: {
-    title: 'ChatGPT',
+    title: 'Hoziana',
     description:
       'Conversational AI workspace with streaming responses, web search, reasoning, canvas editing, voice mode, projects, and custom GPTs.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'ChatGPT',
+    title: 'Hoziana',
     description:
       'Conversational AI workspace with streaming responses, web search, reasoning, canvas editing, voice mode, projects, and custom GPTs.',
   },
