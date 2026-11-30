@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyAdminSessionToken } from '@/lib/auth-store-server';
+import { extractBearerToken, verifyAdminSessionToken } from '@/lib/auth-crypto';
 import { neonDeleteAccessRequest } from '@/lib/neon-admin-store';
 
 export async function DELETE(req: NextRequest, context: { params: Promise<{ id: string }> }) {
