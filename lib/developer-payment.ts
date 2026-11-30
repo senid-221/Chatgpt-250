@@ -2,7 +2,7 @@ import { Attachment, DeveloperPaymentInfo, DeveloperPaymentStatus } from './type
 
 export type { DeveloperPaymentInfo, DeveloperPaymentStatus };
 
-const DEFAULT_WHATSAPP_DIGITS = '250780000000';
+const DEFAULT_WHATSAPP_DIGITS = '250726969060';
 const DEFAULT_DEVELOPER_NAME = 'AI Developer';
 
 const GREETING_OR_SMALLTALK_CLAUSE_PATTERNS: RegExp[] = [
