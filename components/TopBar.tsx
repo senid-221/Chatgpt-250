@@ -217,7 +217,7 @@ export default function TopBar({
                         onClick={() => {
                           setExpandedProviderId(expanded ? null : provider.id);
                           setProviderModelSearch('');
-                          onSelectProvider(provider.id, provider.defaultModel);
+                          if (!expanded) onSelectProvider(provider.id, provider.defaultModel);
                         }}
                         className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-sm transition-colors ${
                           selectedProvider === provider.id
