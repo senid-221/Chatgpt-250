@@ -893,6 +893,8 @@ export default function ChatWorkspace() {
         activeProjectId={activeProjectId}
         gpts={allGpts}
         settings={settings}
+        subscriberEmail={subscriberSession?.user.email ?? null}
+        onOpenSubscriberAuth={() => { setPendingUnlockNodeId(null); setSubscriberAuthModalOpen(true); }}
         onSelectConversation={(id) => {
           setTemporaryConv(null);
           setActiveConversationId(id);

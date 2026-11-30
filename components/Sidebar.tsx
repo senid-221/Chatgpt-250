@@ -53,6 +53,8 @@ interface SidebarProps {
   onShareConversation: (id: string) => void;
   onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts') => void;
   hydrated?: boolean;
+  subscriberEmail?: string | null;
+  onOpenSubscriberAuth?: () => void;
 }
 
 export default function Sidebar({
@@ -529,11 +531,15 @@ export default function Sidebar({
               className="absolute bottom-14 left-2 right-2 z-50 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-xl py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]"
             >
               <div className="px-3 py-2 border-b border-[#F0F0F0] dark:border-[#3E3E3E]">
-                <div className="font-medium truncate">{settings.userName}</div>
+                <div className="font-medium truncate">{subscriberEmail ? settings.userName || 'Subscriber' : 'Guest'}</div>
                 <div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">
-                  {settings.userEmail}
+                  {subscriberEmail || 'Not signed in'}
                 </div>
               </div>
+              <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onOpenSubscriberAuth?.(); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left">
+                <span className="w-4 h-4 rounded-full border border-current flex items-center justify-center text-[10px]">@</span>
+                <span>{subscriberEmail ? 'Subscription account' : 'Sign in with Google'}</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -611,7 +617,7 @@ export default function Sidebar({
                 <div className="text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] truncate">
                   {settings.userName}
                 </div>
-                <div className="text-xs text-[#737373] dark:text-[#9B9B9B]">{settings.plan}</div>
+                <div className="text-xs text-[#737373] dark:text-[#9B9B9B]">{subscriberEmail ? 'Subscription active' : 'Sign in required'}</div>
               </div>
             </div>
           </button>
