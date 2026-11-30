@@ -33,6 +33,13 @@ import {
 } from '@/lib/auth-store-server';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { resolveRequestOrigin } from '@/lib/sites-store-server';
+import {
+  CompatibleProviderId,
+  getCompatibleProviderConfig,
+  getCompatibleProviderKey,
+  getConfiguredCompatibleProviders,
+  getProviderModelOverride,
+} from '@/lib/ai-provider-registry';
 
 const MAX_TOOL_ROUNDS = 4;
 const STREAM_TIMEOUT_MS = 60000;
@@ -63,6 +70,8 @@ interface ChatRequestBody {
   memories?: string[];
   projectInstructions?: string | null;
   gptSystemPrompt?: string | null;
+  providerId?: CompatibleProviderId;
+  providerModel?: string;
 }
 
 function buildSystemInstruction(
@@ -234,7 +243,7 @@ function formatToolProgressNotice(fc: FunctionCall): string {
 async function requestWithAiRetry(
   endpoint: string,
   init: RequestInit,
-  provider: 'openai' | 'alibaba_cloud',
+  provider: string,
   send: (payload: Record<string, unknown>) => void
 ): Promise<Response> {
   return withAiRetry(async () => {
@@ -244,7 +253,7 @@ async function requestWithAiRetry(
         error?: { message?: string };
         message?: string;
       };
-      const label = provider === 'openai' ? 'OpenAI API' : 'Alibaba Cloud API';
+      const label = provider === 'openai' ? 'OpenAI API' : provider === 'alibaba_cloud' ? 'Alibaba Cloud API' : `${provider} API`;
       const error = new Error(
         payload.error?.message || payload.message || `${label} returned status ${response.status}.`
       );
@@ -262,21 +271,18 @@ async function requestWithAiRetry(
   });
 }
 
-function getFallbackProvider(
-  primary: 'gemini' | 'openai' | 'alibaba_cloud',
-  availability: ProviderAvailability
-): 'openai' | 'alibaba_cloud' | null {
-  if (primary === 'gemini') {
-    if (availability.openaiConfigured) return 'openai';
-    if (availability.alibabaCloudConfigured) return 'alibaba_cloud';
-  }
-  if (primary === 'openai' && availability.alibabaCloudConfigured) return 'alibaba_cloud';
-  if (primary === 'alibaba_cloud' && availability.openaiConfigured) return 'openai';
-  return null;
+type CompatibleChatProvider = 'openai' | 'alibaba_cloud' | CompatibleProviderId;
+
+function getFallbackProviders(availability: ProviderAvailability): CompatibleChatProvider[] {
+  const providers: CompatibleChatProvider[] = getConfiguredCompatibleProviders().map((item) => item.id);
+  if (availability.openaiConfigured) providers.push('openai');
+  if (availability.alibabaCloudConfigured) providers.push('alibaba_cloud');
+  return [...new Set(providers)];
 }
 
 async function runOpenAICompatibleStream(params: {
-  provider: 'openai' | 'alibaba_cloud';
+  provider: CompatibleChatProvider;
+  providerModel?: string;
   body: ChatRequestBody;
   systemInstruction: string;
   availability: ProviderAvailability;
@@ -294,17 +300,34 @@ async function runOpenAICompatibleStream(params: {
         getAlibabaEndpoint(availability.alibabaRegion === 'intl' ? 'cn' : 'intl'),
       ];
 
-  const apiKey = provider === 'openai' ? getOpenAIApiKey() : getAlibabaApiKey();
-  const targetModel =
+  const compatibleConfig = provider === 'openai' || provider === 'alibaba_cloud'
+    ? null
+    : getCompatibleProviderConfig(provider);
+  const apiKey = provider === 'openai'
+    ? getOpenAIApiKey()
+    : provider === 'alibaba_cloud'
+      ? getAlibabaApiKey()
+      : compatibleConfig
+        ? getCompatibleProviderKey(compatibleConfig)
+        : '';
+  const targetModel = params.providerModel?.trim() || (
     provider === 'openai'
       ? mapChatModelForOpenAI(body.modelId, {
           reasonMode: body.reasonMode,
           deepResearch: body.deepResearch,
         })
-      : mapChatModelForAlibaba(body.modelId, {
-          reasonMode: body.reasonMode,
-          deepResearch: body.deepResearch,
-        });
+      : provider === 'alibaba_cloud'
+        ? mapChatModelForAlibaba(body.modelId, {
+            reasonMode: body.reasonMode,
+            deepResearch: body.deepResearch,
+          })
+        : compatibleConfig
+          ? getProviderModelOverride(compatibleConfig)
+          : ''
+  );
+  if (!apiKey || !targetModel) {
+    throw new Error(`The ${provider} provider is not configured with a valid API key and model.`);
+  }
 
   const apiMessages = buildOpenAICompatibleMessages(
     body.messages,
@@ -312,9 +335,13 @@ async function runOpenAICompatibleStream(params: {
     provider,
     targetModel
   );
-  const tools = getOpenAICompatibleTools(provider, availability);
+  const tools = getOpenAICompatibleTools(provider === 'alibaba_cloud' ? 'alibaba_cloud' : 'openai', availability);
 
-  let activeEndpoint = provider === 'openai' ? getOpenAIEndpoint() : alibabaEndpoints[0];
+  let activeEndpoint = provider === 'openai'
+    ? getOpenAIEndpoint()
+    : provider === 'alibaba_cloud'
+      ? alibabaEndpoints[0]
+      : `${compatibleConfig?.baseUrl}/chat/completions`;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     let resp = await requestWithAiRetry(activeEndpoint, {
@@ -360,7 +387,7 @@ async function runOpenAICompatibleStream(params: {
         error?: { message?: string };
         message?: string;
       };
-      const label = provider === 'openai' ? 'OpenAI API' : 'Alibaba Cloud API';
+      const label = provider === 'openai' ? 'OpenAI API' : provider === 'alibaba_cloud' ? 'Alibaba Cloud API' : `${compatibleConfig?.name || provider} API`;
       throw new Error(
         errData.error?.message || errData.message || `${label} returned status ${resp.status}.`
       );
@@ -542,14 +569,21 @@ export async function POST(req: NextRequest) {
           return;
         }
 
-        const primaryProvider = selectPrimaryChatProvider({
+        const legacyPrimaryProvider = selectPrimaryChatProvider({
           availability,
           userText: latestUserMsg,
         });
+        const configuredProviders = getFallbackProviders(availability);
+        const primaryProvider: 'gemini' | CompatibleChatProvider | 'none' =
+          body.providerId
+            ? body.providerId
+            : legacyPrimaryProvider !== 'none'
+              ? legacyPrimaryProvider
+              : configuredProviders[0] || 'none';
 
         if (primaryProvider === 'none') {
           throw new Error(
-            'No AI provider API key is configured on the server. Add at least one key in Settings > Secrets: GEMINI_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
+            'No AI provider API key is configured. Add at least one provider key: GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
           );
         }
 
@@ -564,9 +598,10 @@ export async function POST(req: NextRequest) {
           .filter(Boolean)
           .join('\n\n');
 
-        if (primaryProvider === 'openai' || primaryProvider === 'alibaba_cloud') {
+        if (primaryProvider !== 'gemini') {
           await runOpenAICompatibleStream({
             provider: primaryProvider,
+            providerModel: body.providerModel,
             body,
             systemInstruction,
             availability,
@@ -687,21 +722,36 @@ export async function POST(req: NextRequest) {
                 );
               } catch (fallbackError) {
                 if (!isTransientAiError(fallbackError)) throw fallbackError;
-                const fallbackProvider = getFallbackProvider('gemini', availability);
-                if (!fallbackProvider) throw fallbackError;
-                send({
-                  type: 'thought',
-                  text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
-                });
-                await runOpenAICompatibleStream({
-                  provider: fallbackProvider,
-                  body,
-                  systemInstruction,
-                  availability,
-                  ownerUserId: authenticatedSubscriber?.userId,
-                  requestOrigin,
-                  send,
-                });
+                const fallbackProviders = getFallbackProviders(availability);
+                if (fallbackProviders.length === 0) throw fallbackError;
+                let fallbackSucceeded = false;
+                let lastFallbackError: unknown = fallbackError;
+                for (const fallbackProvider of fallbackProviders) {
+                  try {
+                    send({
+                      type: 'thought',
+                      text: `\nGemini is unavailable. Trying ${fallbackProvider} as a backup provider...\n`,
+                    });
+                    await runOpenAICompatibleStream({
+                      provider: fallbackProvider,
+                      body,
+                      systemInstruction,
+                      availability,
+                      ownerUserId: authenticatedSubscriber?.userId,
+                      requestOrigin,
+                      send,
+                    });
+                    fallbackSucceeded = true;
+                    break;
+                  } catch (providerError) {
+                    lastFallbackError = providerError;
+                    send({
+                      type: 'thought',
+                      text: `\n${fallbackProvider} could not complete the request. Trying the next configured provider...\n`,
+                    });
+                  }
+                }
+                if (!fallbackSucceeded) throw lastFallbackError;
                 if (isTaskRequest && authenticatedSubscriber) {
                   send({
                     type: 'developer_payment',
@@ -716,21 +766,36 @@ export async function POST(req: NextRequest) {
                 return;
               }
             } else {
-              const fallbackProvider = getFallbackProvider('gemini', availability);
-              if (!fallbackProvider) throw error;
-              send({
-                type: 'thought',
-                text: `\nGemini is unavailable. Switching to ${fallbackProvider === 'openai' ? 'OpenAI' : 'Alibaba Cloud'} as a backup provider...\n`,
-              });
-              await runOpenAICompatibleStream({
-                provider: fallbackProvider,
-                body,
-                systemInstruction,
-                availability,
-                ownerUserId: authenticatedSubscriber?.userId,
-                requestOrigin,
-                send,
-              });
+              const fallbackProviders = getFallbackProviders(availability);
+              if (fallbackProviders.length === 0) throw error;
+              let fallbackSucceeded = false;
+              let lastFallbackError: unknown = error;
+              for (const fallbackProvider of fallbackProviders) {
+                try {
+                  send({
+                    type: 'thought',
+                    text: `\nGemini is unavailable. Trying ${fallbackProvider} as a backup provider...\n`,
+                  });
+                  await runOpenAICompatibleStream({
+                    provider: fallbackProvider,
+                    body,
+                    systemInstruction,
+                    availability,
+                    ownerUserId: authenticatedSubscriber?.userId,
+                    requestOrigin,
+                    send,
+                  });
+                  fallbackSucceeded = true;
+                  break;
+                } catch (providerError) {
+                  lastFallbackError = providerError;
+                  send({
+                    type: 'thought',
+                    text: `\n${fallbackProvider} could not complete the request. Trying the next configured provider...\n`,
+                  });
+                }
+              }
+              if (!fallbackSucceeded) throw lastFallbackError;
               if (isTaskRequest && authenticatedSubscriber) {
                 send({
                   type: 'developer_payment',
