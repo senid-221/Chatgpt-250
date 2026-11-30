@@ -24,7 +24,7 @@ async function fetchModelList(url: string, apiKey: string) {
     });
     if (!response.ok) return [];
     const payload = (await response.json()) as {
-      data?: Array<{ id?: string; name?: string }>;
+      data?: Array<{ id?: string; name?: string; supportedGenerationMethods?: string[] }>;
       models?: Array<{ id?: string; name?: string; supportedGenerationMethods?: string[] }>;
     };
     const entries = payload.data ?? payload.models ?? [];
