@@ -36,7 +36,7 @@ Configure provider API keys as private server-side environment variables in Verc
 
 Optional model overrides use the matching `<PROVIDER>_MODEL` variable, for example `GROQ_MODEL` or `NVIDIA_MODEL`. The model picker reads the live model catalog from `GET /api/ai/providers`.
 
-The chat backend retries transient 408/409/425/429/5xx and network errors, then tries the next configured provider when the active provider fails. Provider fallback is best-effort: model capabilities, tool calling support, account access, and free-tier quotas differ by provider. Free plans are rate-limited and are not guaranteed unlimited production capacity.
+The chat backend retries transient 408/409/425/429/5xx and network errors, then tries the next configured provider when the active provider fails. Provider fallback is best-effort: model capabilities, tool calling support, account access, and free-tier quotas differ by provider. Newly added paid/trial providers are not used automatically as fallbacks unless their matching `<PROVIDER>_ALLOW_PAID_FALLBACK=true` flag is explicitly enabled. Free plans are rate-limited and are not guaranteed unlimited production capacity.
 
 ## Database
 
