@@ -1,21 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  bootstrapAdminPasscode,
   createAdminSessionToken,
   extractBearerToken,
-  getAdminAuthStatus,
   verifyAdminPasscode,
   verifyAdminSessionToken,
 } from '@/lib/auth-store-server';
 
+export const runtime = 'nodejs';
+
+function isAdminConfigured(): boolean {
+  return Boolean((process.env.ADMIN_PASSCODE || '').trim());
+}
+
 export async function GET(req: NextRequest) {
-  const status = getAdminAuthStatus();
   const token = extractBearerToken(req.headers.get('authorization'));
-  const authenticated = verifyAdminSessionToken(token);
   return NextResponse.json({
-    configured: status.configured,
-    source: status.source,
-    authenticated,
+    configured: isAdminConfigured(),
+    source: isAdminConfigured() ? 'env' : 'unconfigured',
+    authenticated: verifyAdminSessionToken(token),
   });
 }
 
@@ -27,30 +29,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
   }
 
-  const password = typeof body.password === 'string' ? body.password : '';
-
   if (body.action === 'bootstrap') {
-    if (process.env.NODE_ENV === 'production') {
-      return NextResponse.json(
-        { error: 'Admin bootstrap is disabled in production. Configure ADMIN_PASSCODE on the server.' },
-        { status: 503 }
-      );
-    }
-    const res = bootstrapAdminPasscode(password);
-    if (!res.ok) {
-      return NextResponse.json({ error: res.error }, { status: 400 });
-    }
-    return NextResponse.json({ token: createAdminSessionToken(), configured: true });
-  }
-
-  const status = getAdminAuthStatus();
-  if (!status.configured) {
     return NextResponse.json(
-      { error: 'Admin password has not been configured yet.' },
-      { status: 400 }
+      { error: 'Admin bootstrap is disabled. Configure ADMIN_PASSCODE in Vercel Environment Variables.' },
+      { status: 503 }
     );
   }
 
+  if (!isAdminConfigured()) {
+    return NextResponse.json(
+      { error: 'ADMIN_PASSCODE is not configured in the server environment.' },
+      { status: 503 }
+    );
+  }
+
+  const password = typeof body.password === 'string' ? body.password : '';
   if (!verifyAdminPasscode(password)) {
     return NextResponse.json({ error: 'Invalid admin password.' }, { status: 401 });
   }
