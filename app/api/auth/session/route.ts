@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyUserSessionToken } from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-store-server';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 
 export async function GET(req: NextRequest) {
   const token = extractBearerToken(req.headers.get('authorization'));
-  const user = verifyUserSessionToken(token);
-  if (!user) {
-    return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+  try {
+    const user = await neonGetSubscriberFromSession(token);
+    if (!user) return NextResponse.json({ authenticated: false, user: null }, { status: 401 });
+    return NextResponse.json({ authenticated: true, user });
+  } catch (error) {
+    console.error('Subscriber Neon session check failed:', error);
+    return NextResponse.json({ authenticated: false, user: null, error: 'Unable to verify session.' }, { status: 500 });
   }
-  return NextResponse.json({ authenticated: true, user });
 }
