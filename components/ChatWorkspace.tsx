@@ -178,6 +178,18 @@ export default function ChatWorkspace() {
   const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
   const [pendingUnlockNodeId, setPendingUnlockNodeId] = useState<string | null>(null);
 
+  // Keep the visible subscriber state in sync when another tab signs out.
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'hoziana_subscriber_logout') {
+        setSubscriberSession(null);
+        setPendingUnlockNodeId(null);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   // Restore the signed-in subscriber after refresh or when opening another tab.
   useEffect(() => {
     let cancelled = false;
@@ -186,13 +198,12 @@ export default function ChatWorkspace() {
         if (!response.ok) return null;
         return response.json() as Promise<{
           authenticated?: boolean;
-          token?: string;
           user?: AuthenticatedSubscriber;
         }>;
       })
       .then((data) => {
-        if (!cancelled && data?.authenticated && data.token && data.user) {
-          setSubscriberSession({ token: data.token, user: data.user });
+        if (!cancelled && data?.authenticated && data.user) {
+          setSubscriberSession({ token: '', user: data.user });
         }
       })
       .catch(() => {
@@ -1282,16 +1293,17 @@ export default function ChatWorkspace() {
           setPendingUnlockNodeId(null);
         }}
         onAuthenticated={({ token, user }) => {
-          setSubscriberSession({ token, user });
+          setSubscriberSession({ token: '', user });
           const targetNodeId = pendingUnlockNodeId;
           setPendingUnlockNodeId(null);
           if (targetNodeId) {
-            void handleRunUnlockedTask(targetNodeId, token);
+            void handleRunUnlockedTask(targetNodeId);
           }
         }}
         onSignOut={() => {
           setSubscriberSession(null);
           setPendingUnlockNodeId(null);
+          localStorage.setItem('hoziana_subscriber_logout', String(Date.now()));
           void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
         }}
       />
