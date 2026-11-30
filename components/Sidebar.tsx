@@ -556,7 +556,7 @@ export default function Sidebar({
                 className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
               >
                 <SlidersHorizontal className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>Customize ChatGPT</span>
+                <span>Customize Hoziana</span>
               </button>
               <button
                 type="button"

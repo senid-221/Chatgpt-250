@@ -326,7 +326,7 @@ export default function ChatComposer({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           placeholder={placeholder}
-          aria-label="Message ChatGPT"
+          aria-label="Message Hoziana"
           className="w-full resize-none bg-transparent text-[15.5px] leading-6 text-[#0D0D0D] dark:text-[#ECECEC] placeholder:text-[#737373] dark:placeholder:text-[#9B9B9B] focus:outline-none max-h-[200px]"
         />
       </div>

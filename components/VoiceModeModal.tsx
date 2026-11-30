@@ -197,7 +197,7 @@ export default function VoiceModeModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="ChatGPT Voice Mode"
+      aria-label="Hoziana Voice Mode"
       className="fixed inset-0 z-50 bg-[#141414] text-white flex flex-col justify-between p-6"
     >
       {/* Top Bar */}
