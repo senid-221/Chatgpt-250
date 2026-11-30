@@ -591,9 +591,18 @@ export async function POST(req: NextRequest) {
         }
 
         const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
+        const systemProviderStatus = {
+          ...availability,
+          additionalProviders: getConfiguredCompatibleProviders().map((provider) => ({
+            id: provider.id,
+            name: provider.name,
+            configured: true,
+            freeTier: provider.freeTier,
+          })),
+        };
         const baseSystemInstruction = buildSystemInstruction(
           body,
-          availability,
+          systemProviderStatus,
           Boolean(authenticatedSubscriber)
         );
         const aitmplSkillContext = await buildAitmplSkillContext(latestUserMsg);
