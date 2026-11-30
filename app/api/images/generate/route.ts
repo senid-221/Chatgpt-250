@@ -10,7 +10,7 @@ const IMAGE_MODEL = 'gemini-2.5-flash-image';
 const MAX_PROMPT_LENGTH = 4000;
 const MAX_SOURCE_IMAGE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_ASPECT_RATIOS = new Set([
-  '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9',
+  '1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '4:3', '4:5', '5:4', '8:1', '9:16', '16:9', '21:9',
 ]);
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
@@ -109,10 +109,10 @@ export async function POST(request: NextRequest) {
   let providerResponse: Response;
   try {
     providerResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ role: 'user', parts }],
           generationConfig: {
