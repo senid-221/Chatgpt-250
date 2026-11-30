@@ -379,7 +379,7 @@ export default function ChatWorkspace() {
       if (options?.gptId !== undefined) setActiveGptId(options.gptId);
       if (isMobile) setSidebarOpen(false);
     },
-    [isMobile, setMobileSidebarOpen, setDesktopSidebarOpen]
+    [isMobile, setSidebarOpen]
   );
 
   // Global keyboard shortcuts
