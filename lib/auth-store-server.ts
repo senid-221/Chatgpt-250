@@ -41,8 +41,22 @@ function getSessionSecret(): string {
     (process.env.AUTH_SESSION_SECRET || '').trim() ||
     (process.env.PAYMENT_GATE_SECRET || '').trim();
   if (configured) return configured;
+
+  // ADMIN_PASSCODE is already a deployment-managed secret. Derive a
+  // domain-separated signing key from it so admin login still works when
+  // AUTH_SESSION_SECRET has not yet been added to the hosting environment.
+  const adminPasscode = getConfiguredEnvAdminPasscode();
+  if (adminPasscode) {
+    return createHash('sha256')
+      .update('hoziana:admin-session:v1:')
+      .update(adminPasscode)
+      .digest('hex');
+  }
+
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('AUTH_SESSION_SECRET must be configured in production.');
+    throw new Error(
+      'Configure AUTH_SESSION_SECRET in production, or set ADMIN_PASSCODE to enable admin sessions.'
+    );
   }
 
   if (!globalThis.__authSessionEphemeralSecret) {
