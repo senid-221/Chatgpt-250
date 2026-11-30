@@ -121,7 +121,7 @@ export function verifyUserSessionIdentity(token: unknown, now = Date.now()): str
 
 export function isValidEmail(email: string): boolean {
   const trimmed = (email || '').trim();
-  return trimmed.length <= 200 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(trimmed);
+  return trimmed.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 }
 
 export function generateUserId(): string {
@@ -138,4 +138,11 @@ export function generateStrongPassword(length = 10): string {
   let out = '';
   for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length];
   return out;
+}
+
+export function verifyAdminPasscode(passcode: string): boolean {
+  const configured = (process.env.ADMIN_PASSCODE || '').trim();
+  const candidate = (passcode || '').trim();
+  if (!configured || !candidate) return false;
+  return timingSafeCompareStrings(candidate, configured);
 }
