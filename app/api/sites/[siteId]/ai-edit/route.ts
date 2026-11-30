@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyUserSessionToken } from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-crypto';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { getGeminiClient } from '@/lib/gemini';
 import {
   getAlibabaApiKey,
@@ -49,7 +50,7 @@ export async function POST(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to use AI editing.' },
