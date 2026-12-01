@@ -386,27 +386,37 @@ export default function SiteEditorClient({
             className="flex-1 w-full resize-none p-4 font-mono text-xs leading-6 bg-[#FFFFFF] dark:bg-[#191919] text-[#0D0D0D] dark:text-[#ECECEC] focus:outline-none"
           />
 
-          <form
-            onSubmit={(e) => void handleAiEdit(e)}
-            className="p-3 border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] flex items-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-[#16A34A] shrink-0" />
-            <input
-              type="text"
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="Ask AI to edit this website (e.g. Change colors or add pricing section)..."
-              className="flex-1 min-w-0 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#171717] px-3 py-2 text-xs text-[#0D0D0D] dark:text-white placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#16A34A]"
-            />
-            <button
-              type="submit"
-              disabled={aiEditing || !aiPrompt.trim()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D0D0D] dark:bg-white text-white dark:text-[#0D0D0D] text-xs font-medium hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
-            >
-              {aiEditing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-              <span>Apply with AI</span>
-            </button>
-          </form>
+          <div className="border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#15803D] dark:text-[#4ADE80]"><Sparkles className="w-3.5 h-3.5" /> Hoziana Coding Agent</span>
+              <span className="text-[10px] text-[#858585]">Edit · Debug · Optimize</span>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {[
+                { label: 'Fix bugs', prompt: 'Inspect the HTML, CSS and JavaScript for bugs and broken interactions. Fix them while preserving the current design and all working features.' },
+                { label: 'Responsive', prompt: 'Make the entire website polished and fully responsive on mobile, tablet and desktop. Fix overflow and navigation behavior.' },
+                { label: 'Improve UI', prompt: 'Upgrade the visual design to a premium, modern, consistent interface. Improve spacing, typography, hierarchy, contrast and component polish without removing content.' },
+                { label: 'SEO', prompt: 'Improve technical and on-page SEO: semantic HTML, page title, meta description, heading hierarchy, accessible links and useful structured metadata where appropriate.' },
+                { label: 'Accessibility', prompt: 'Audit and improve accessibility: semantic landmarks, keyboard navigation, visible focus, labels, alt text placeholders where needed, contrast and reduced-motion support.' },
+                { label: 'Animations', prompt: 'Add subtle, performant micro-interactions and entrance animations. Respect prefers-reduced-motion and avoid distracting effects.' },
+              ].map((action) => (
+                <button key={action.label} type="button" disabled={aiEditing} onClick={() => setAiPrompt(action.prompt)} className="shrink-0 rounded-full border border-[#DCE6DF] dark:border-[#3A3A3A] bg-white dark:bg-[#191919] px-3 py-1.5 text-[10px] font-semibold text-[#536257] dark:text-[#C5D1C8] hover:border-[#16A34A] hover:text-[#15803D] disabled:opacity-50">{action.label}</button>
+              ))}
+            </div>
+            <form onSubmit={(e) => void handleAiEdit(e)} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Describe the next change. The agent updates your code and preview…"
+                className="flex-1 min-w-0 rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#171717] px-3 py-2.5 text-xs text-[#0D0D0D] dark:text-white placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#16A34A]"
+              />
+              <button type="submit" disabled={aiEditing || !aiPrompt.trim()} className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#0D0D0D] dark:bg-white text-white dark:text-[#0D0D0D] text-xs font-medium hover:opacity-90 disabled:opacity-50 whitespace-nowrap">
+                {aiEditing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                <span>{aiEditing ? 'Working…' : 'Run agent'}</span>
+              </button>
+            </form>
+          </div>
         </section>
 
         {/* Right: Live Sandboxed Preview */}
