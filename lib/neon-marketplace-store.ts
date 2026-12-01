@@ -10,6 +10,16 @@ function db(): Sql {
 function clean(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
+async function resolveActiveUserId(email: string): Promise<string | null> {
+  const normalized = clean(email, 200).toLowerCase();
+  if (!normalized) return null;
+  const sql = db();
+  const rows = await sql.query(
+    "SELECT id::text AS id FROM users WHERE LOWER(email)=LOWER($1) AND status='active' LIMIT 1",
+    [normalized]
+  ) as Array<{ id: string }>;
+  return rows[0]?.id ?? null;
+}
 function safePhone(value: unknown): string {
   return clean(value, 32).replace(/[\s()-]/g, '');
 }
@@ -20,6 +30,8 @@ export type MarketplaceProfileInput = {
 };
 export async function createMarketplaceProfile(input: MarketplaceProfileInput, email: string) {
   const sql = db();
+  const accountUserId = await resolveActiveUserId(email);
+  if (!accountUserId) return { ok: false as const, error: 'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.' };
   const categoryId = clean(input.categoryId, 80);
   const displayName = clean(input.displayName, 120);
   const phone = safePhone(input.phone), whatsapp = safePhone(input.whatsapp);
@@ -30,32 +42,37 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
   if (!categories[0]) return { ok: false as const, error: 'Icyiciro ntikiboneka.' };
   const id = randomUUID(), now = Date.now();
   await sql.query(`INSERT INTO marketplace_profiles
-    (profile_id,category_id,display_name,business_name,description,phone,whatsapp,email,province,district,sector,cell,village,profile_photo_url,status,verification_status,created_at,updated_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'pending',$15,$16,$16)`,
-    [id,categoryId,displayName,clean(input.businessName,120),clean(input.description,2000),phone,whatsapp,email.toLowerCase(),
+    (profile_id,account_user_id,category_id,display_name,business_name,description,phone,whatsapp,email,province,district,sector,cell,village,profile_photo_url,contact_public,status,verification_status,admin_note,created_at,updated_at)
+    VALUES ($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,'pending',$16,'',$17,$17)`,
+    [id,accountUserId,categoryId,displayName,clean(input.businessName,120),clean(input.description,2000),phone,whatsapp,email.toLowerCase(),
       clean(input.province,100),clean(input.district,100),clean(input.sector,100),clean(input.cell,100),clean(input.village,100),
       clean(input.profilePhotoUrl,1000),categories[0].requires_credential_review?'pending':'unverified',now]);
   return { ok: true as const, profileId: id, status: 'pending' as const };
 }
 export async function createMarketplaceListing(input: {
   profileId:string; categoryId:string; kind:'product'|'service'; title:string; description?:string;
-  priceFrw?:number|null; priceUnit?:string; quantity?:number|null; stockStatus?:string; images?:string[];
+  priceFrw?:number|null; priceUnit?:string; quantity?:number|null; stockStatus?:string; conditionLabel?:string;
+  brand?:string; locationText?:string; images?:string[];
 }, email:string) {
   const sql=db();
+  const accountUserId=await resolveActiveUserId(email);
+  if(!accountUserId)return {ok:false as const,error:'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.'};
   const profileId=clean(input.profileId,64), categoryId=clean(input.categoryId,80);
   const title=clean(input.title,160), description=clean(input.description,3000);
   if(!profileId||!categoryId||!title||!['product','service'].includes(input.kind)) return {ok:false as const,error:'Amakuru y’urutonde ntabwo yuzuye.'};
   if(input.priceFrw!=null&&(!Number.isFinite(input.priceFrw)||input.priceFrw<0||input.priceFrw>1_000_000_000)) return {ok:false as const,error:'Igiciro ntabwo cyemewe.'};
-  const profiles=await sql.query("SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND LOWER(email)=LOWER($2) AND status IN ('pending','approved')",[profileId,email]) as Array<{profile_id:string}>;
+  const profiles=await sql.query("SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND account_user_id=$2::uuid AND status IN ('pending','approved')",[profileId,accountUserId]) as Array<{profile_id:string}>;
   if(!profiles[0]) return {ok:false as const,error:'Ntabwo wemerewe guhindura uyu mwirondoro.'};
-  const cats=await sql.query('SELECT category_id FROM marketplace_categories WHERE category_id=$1 AND active=true',[categoryId]) as Array<{category_id:string}>;
+  const cats=await sql.query('SELECT category_id,listing_kind FROM marketplace_categories WHERE category_id=$1 AND active=true',[categoryId]) as Array<{category_id:string;listing_kind:string}>;
   if(!cats[0]) return {ok:false as const,error:'Icyiciro ntikiboneka.'};
+  if(cats[0].listing_kind!=='both' && cats[0].listing_kind!==input.kind) return {ok:false as const,error:'Ubwoko bw’igicuruzwa cyangwa serivisi ntibuhuye n’icyiciro.'};
   const id=randomUUID(),now=Date.now();
   await sql.query(`INSERT INTO marketplace_listings
-    (listing_id,profile_id,category_id,listing_kind,title,description,price_frw,price_unit,quantity,stock_status,status,created_at,updated_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$11)`,
+    (listing_id,profile_id,category_id,listing_kind,title,description,price_frw,price_unit,quantity,stock_status,condition_label,brand,location_text,status,created_at,updated_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending',$14,$14)`,
     [id,profileId,categoryId,input.kind,title,description,input.priceFrw??null,clean(input.priceUnit,40),
-      input.quantity??null,['available','limited','out_of_stock','on_request'].includes(input.stockStatus||'')?input.stockStatus:'available',now]);
+      input.quantity??null,['available','limited','out_of_stock','on_request'].includes(input.stockStatus||'')?input.stockStatus:'available',
+      clean(input.conditionLabel,80),clean(input.brand,120),clean(input.locationText,240),now]);
   for (const [i,url] of (Array.isArray(input.images)?input.images.slice(0,8):[]).entries()) {
     const safe=clean(url,1000);
     if(/^https:\/\//i.test(safe)) await sql.query('INSERT INTO marketplace_listing_images (image_id,listing_id,image_url,sort_order,created_at) VALUES ($1,$2,$3,$4,$5)',[randomUUID(),id,safe,i,now]);
@@ -131,7 +148,9 @@ export async function moderateMarketplace(input:{type:'profile'|'listing';id:str
 export async function submitMarketplaceCredential(input:{profileId:string;type:string;issuer?:string;number?:string;documentUrl:string},email:string) {
  const sql=db(),profileId=clean(input.profileId,64),type=clean(input.type,100),url=clean(input.documentUrl,1000);
  if(!profileId||!type||!/^https:\/\//i.test(url))return {ok:false as const,error:'Tanga ubwoko bw’icyangombwa n’ifoto cyangwa inyandiko ibitswe neza.'};
- const owned=await sql.query('SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND LOWER(email)=LOWER($2)',[profileId,email]) as Array<{profile_id:string}>;
+ const accountUserId=await resolveActiveUserId(email);
+ if(!accountUserId)return {ok:false as const,error:'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.'};
+ const owned=await sql.query('SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND account_user_id=$2::uuid',[profileId,accountUserId]) as Array<{profile_id:string}>;
  if(!owned[0])return {ok:false as const,error:'Uyu mwirondoro si uwawe.'};
  const id=randomUUID();
  await sql.query("INSERT INTO marketplace_credentials (credential_id,profile_id,credential_type,issuer,credential_number,document_url,status,created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)",[id,profileId,type,clean(input.issuer,120),clean(input.number,120),url,Date.now()]);
