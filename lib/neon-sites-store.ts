@@ -119,8 +119,24 @@ function decodeWorkspaceScript(value: string, html: string, css: string): { js: 
   } catch { return { js: value, files: defaultWorkspaceFiles(html, css, value), history: [] }; }
 }
 
+function normalizeWorkspaceHistory(history: unknown): WorkspaceHistoryEntry[] {
+  if (!Array.isArray(history)) return [];
+  return history.slice(0, 20).flatMap((entry) => {
+    if (!entry || typeof entry.id !== 'string' || typeof entry.label !== 'string' || typeof entry.title !== 'string' || !Array.isArray(entry.files)) return [];
+    try {
+      return [{ id: entry.id.slice(0, 64), label: entry.label.slice(0, 80), createdAt: Number.isFinite(Number(entry.createdAt)) ? Number(entry.createdAt) : Date.now(), title: entry.title.slice(0, 120), files: normalizeWorkspaceFiles(entry.files) }];
+    } catch { return []; }
+  });
+}
+
 function encodeWorkspaceScript(js: string, files: WorkspaceFile[], history: WorkspaceHistoryEntry[]): string {
-  return WORKSPACE_MANIFEST_PREFIX + JSON.stringify({ js, files, history: history.slice(0, 20) });
+  let safeHistory = history.slice(0, 20);
+  let encoded = WORKSPACE_MANIFEST_PREFIX + JSON.stringify({ js, files, history: safeHistory });
+  while (encoded.length > 500000 && safeHistory.length) {
+    safeHistory = safeHistory.slice(0, -1);
+    encoded = WORKSPACE_MANIFEST_PREFIX + JSON.stringify({ js, files, history: safeHistory });
+  }
+  return encoded;
 }
 
 function normalizeWorkspaceFiles(files: WorkspaceFile[]): WorkspaceFile[] {
@@ -296,7 +312,7 @@ export async function neonUpdateGeneratedSite(input: {
       if (index >= 0) files[index] = { ...files[index], content: js }; else files.push({ path: 'script.js', content: js });
     }
   }
-  const history = Array.isArray(input.history) ? input.history.slice(0, 20) : (existingSite.history || []);
+  const history = input.history !== undefined ? normalizeWorkspaceHistory(input.history) : (existingSite.history || []);
   if (!html.trim()) return { ok: false, code: 400, error: 'HTML content cannot be empty.' };
   if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) return { ok: false, code: 400, error: 'Website files exceed maximum allowed size.' };
   const storedJs = encodeWorkspaceScript(js, files, history);
