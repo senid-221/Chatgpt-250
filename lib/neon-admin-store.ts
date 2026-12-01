@@ -225,6 +225,22 @@ export async function neonRecordAccessRequest(input: {email:string;taskSummary?:
   return {ok:true as const,request:{id:r.id,email:r.email,taskSummary:r.task_summary,status:'pending' as const,createdAt:Number(r.created_at)}};
 }
 
+export async function neonCheckSubscriberEmail(emailInput: string) {
+  const sql = getSql();
+  await ensureSchema(sql);
+  const email = (emailInput || '').trim().toLowerCase();
+  if (!email) return { eligible: false as const, reason: 'A verified Google email is required.' };
+  const rows = await sql.query(
+    'SELECT status, expires_at FROM subscribers WHERE LOWER(email)=$1 ORDER BY created_at DESC LIMIT 1',
+    [email]
+  ) as Array<{ status: string; expires_at: number | string }>;
+  const row = rows[0];
+  if (!row) return { eligible: false as const, reason: 'This Google email is not registered by the developer. Contact the developer after requesting access.' };
+  if (row.status !== 'active') return { eligible: false as const, reason: 'The subscriber account is inactive. Contact the developer.' };
+  if (Number(row.expires_at) <= Date.now()) return { eligible: false as const, reason: 'The annual subscription for this email has expired. Contact the developer to renew.' };
+  return { eligible: true as const };
+}
+
 export async function neonAuthenticateSubscriber(input: { userId: string; password: string; googleEmail: string }) {
   const sql = getSql();
   await ensureSchema(sql);
