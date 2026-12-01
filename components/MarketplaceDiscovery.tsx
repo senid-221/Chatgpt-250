@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Bookmark, Check, ChevronDown, Compass, MapPin, MessageCircle, Package, Search, Share2, SlidersHorizontal, Sparkles, Store, X } from 'lucide-react';
+import { ArrowRight, Bookmark, MapPin, MessageCircle, Package, Search, Share2, SlidersHorizontal, Sparkles, Store } from 'lucide-react';
 
 type Category = { category_id: string; name_rw: string; name_en: string; listing_kind: string };
 type Listing = {
