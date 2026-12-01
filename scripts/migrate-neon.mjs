@@ -22,7 +22,7 @@ const migration = await readFile(
 
 // Execute statements separately because Neon HTTP queries do not use a multi-command transaction.
 const statements = migration
-  .replace(/^\s*--.*$/gm, '')
+  .replace(/^\\s*--.*$/gm, '')
   .split(';')
   .map((statement) => statement.trim())
   .filter(Boolean);
@@ -31,16 +31,12 @@ for (const statement of statements) {
   await sql.query(statement);
 }
 
-const tables = await sql`
-  SELECT table_name
-  FROM information_schema.tables
-  WHERE table_schema = 'public'
-    AND table_name IN (
-      'admin_credentials',
-      'subscribers',
-      'access_requests',
-      'generated_sites',
-      'schema_migrations',
+const required = [
+  'admin_credentials',
+  'subscribers',
+  'access_requests',
+  'generated_sites',
+  'schema_migrations',
   'marketplace_categories',
   'marketplace_profiles',
   'marketplace_credentials',
@@ -49,26 +45,17 @@ const tables = await sql`
   'marketplace_reviews',
   'marketplace_reports',
   'marketplace_audit_log',
-      'marketplace_categories',
-      'marketplace_profiles',
-      'marketplace_credentials',
-      'marketplace_listings',
-      'marketplace_listing_images',
-      'marketplace_reviews',
-      'marketplace_reports',
-      'marketplace_audit_log'
-    )
+];
+
+const tables = await sql`
+  SELECT table_name
+  FROM information_schema.tables
+  WHERE table_schema = 'public'
+    AND table_name = ANY(${required})
   ORDER BY table_name
 `;
 
 const names = new Set(tables.map((row) => row.table_name));
-const required = [
-  'admin_credentials',
-  'subscribers',
-  'access_requests',
-  'generated_sites',
-  'schema_migrations',
-];
 const missing = required.filter((name) => !names.has(name));
 
 if (missing.length) {
