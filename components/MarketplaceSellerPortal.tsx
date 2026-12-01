@@ -124,9 +124,9 @@ export default function MarketplaceSellerPortal() {
         {loading ? <div className="flex items-center gap-2 py-12 text-sm text-[#737373]"><Loader2 className="h-5 w-5 animate-spin" /> Turimo kureba konti yawe...</div> : !data ? (
           <section className="rounded-2xl border border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#212121] p-6 space-y-4">
             <h2 className="text-lg font-semibold">Injira kugira ngo ukomeze</h2>
-            <p className="text-sm text-[#666] dark:text-[#AAA]">Koresha Google cyangwa konti yawe ya Hoziana (User ID na Password). Email ya konti ni yo izahuzwa n’ubucuruzi bwawe.</p>
+            <p className="text-sm text-[#666] dark:text-[#AAA]">Koresha Google. Niba ufite User ID na Password, banza winjire na Google ukoresha email ihujwe na konti yawe, hanyuma winjize User ID na Password.</p>
             <a href="/api/auth/google" className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#123B2A] px-4 py-3 text-sm font-medium text-white"><LogIn className="h-4 w-4" /> Komeza na Google</a>
-            <a href="/?subscriberSignIn=1" className="block text-center text-sm font-medium text-[#15803D] underline underline-offset-4">Injira ukoresheje User ID na Password</a>
+            <a href="/?subscriberSignIn=1" className="block text-center text-sm font-medium text-[#15803D] underline underline-offset-4">Umaze kwinjira na Google? Koresha User ID na Password</a>
           </section>
         ) : data.profile ? (
           <>
