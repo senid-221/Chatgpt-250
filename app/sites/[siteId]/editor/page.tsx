@@ -53,6 +53,8 @@ export default async function SiteEditorPage({
       initialHtml={site.html}
       initialCss={site.css}
       initialJs={site.js}
+      initialFiles={site.files || []}
+      initialHistory={site.history || []}
       previewPath={site.previewPath}
       editorPath={site.editorPath}
     />
