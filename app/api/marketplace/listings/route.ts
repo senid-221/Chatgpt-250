@@ -15,6 +15,9 @@ export async function POST(req:NextRequest){
    priceUnit:typeof body.priceUnit==='string'?body.priceUnit:undefined,
    quantity:typeof body.quantity==='number'?body.quantity:null,
    stockStatus:typeof body.stockStatus==='string'?body.stockStatus:undefined,
+   conditionLabel:typeof body.conditionLabel==='string'?body.conditionLabel:undefined,
+   brand:typeof body.brand==='string'?body.brand:undefined,
+   locationText:typeof body.locationText==='string'?body.locationText:undefined,
    images:Array.isArray(body.images)?body.images.filter((v):v is string=>typeof v==='string'):[],
   },user.email);
   return NextResponse.json(result,result.ok?{status:201}:{status:400});
