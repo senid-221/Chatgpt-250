@@ -52,7 +52,7 @@ for (let start = 0; start < all.length; start += 250) {
   const chunk = all.slice(start, start + 250);
   const values = [];
   const tuples = chunk.map((node, i) => {
-    const n = i * 4;
+    const n = i * 5;
     values.push(node.id, node.parentId, node.level, node.code, node.name);
     return `($${n+1},$${n+2},$${n+3},$${n+4},$${n+5},'NISR Rwanda 2022 administrative boundaries',now())`;
   });
