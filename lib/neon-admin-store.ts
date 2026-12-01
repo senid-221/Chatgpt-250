@@ -225,15 +225,36 @@ export async function neonRecordAccessRequest(input: {email:string;taskSummary?:
   return {ok:true as const,request:{id:r.id,email:r.email,taskSummary:r.task_summary,status:'pending' as const,createdAt:Number(r.created_at)}};
 }
 
-export async function neonAuthenticateSubscriber(input: { userId: string; password: string }) {
+export async function neonCheckSubscriberEmail(emailInput: string) {
+  const sql = getSql();
+  await ensureSchema(sql);
+  const email = (emailInput || '').trim().toLowerCase();
+  if (!email) return { eligible: false as const, reason: 'A verified Google email is required.' };
+  const rows = await sql.query(
+    'SELECT status, expires_at FROM subscribers WHERE LOWER(email)=$1 ORDER BY created_at DESC LIMIT 1',
+    [email]
+  ) as Array<{ status: string; expires_at: number | string }>;
+  const row = rows[0];
+  if (!row) return { eligible: false as const, reason: 'This Google email is not registered by the developer. Contact the developer after requesting access.' };
+  if (row.status !== 'active') return { eligible: false as const, reason: 'The subscriber account is inactive. Contact the developer.' };
+  if (Number(row.expires_at) <= Date.now()) return { eligible: false as const, reason: 'The annual subscription for this email has expired. Contact the developer to renew.' };
+  return { eligible: true as const };
+}
+
+export async function neonAuthenticateSubscriber(input: { userId: string; password: string; googleEmail: string }) {
   const sql = getSql();
   await ensureSchema(sql);
   const userId = (input.userId || '').trim();
   const password = input.password || '';
+  const googleEmail = (input.googleEmail || '').trim().toLowerCase();
+  if (!googleEmail) return { ok: false as const, error: 'Sign in with Google before entering your User ID and password.' };
   if (!userId || !password) return { ok: false as const, error: 'User ID and password are required.' };
   const rows = await sql.query('SELECT * FROM subscribers WHERE LOWER(user_id)=LOWER($1)', [userId]) as Array<SubscriberRow & {password_hash:string}>;
   const row = rows[0];
-  if (!row || !verifyPasswordHash(password, row.password_hash)) {
+  if (!row || String(row.email).trim().toLowerCase() !== googleEmail) {
+    return { ok: false as const, error: 'The Google account email does not match the email registered for this User ID. Sign in with the correct Google account.' };
+  }
+  if (!verifyPasswordHash(password, row.password_hash)) {
     return { ok: false as const, error: 'Invalid User ID or password.' };
   }
   if (row.status !== 'active') {

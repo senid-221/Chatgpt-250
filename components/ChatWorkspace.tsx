@@ -109,6 +109,16 @@ const QUICK_PROMPTS = [
   },
 ];
 
+type ProviderCatalogItem = {
+  id: string;
+  name: string;
+  configured: boolean;
+  freeTier: 'free' | 'limited-credit' | 'paid-or-trial';
+  defaultModel: string;
+  codingModel: string;
+  models: Array<{ id: string; name?: string }>;
+};
+
 export default function ChatWorkspace() {
   const isMobile = useIsMobile();
 
@@ -141,8 +151,28 @@ export default function ChatWorkspace() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [temporaryConv, setTemporaryConv] = useState<Conversation | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelId>('gpt-4o');
+  const [providerCatalog, setProviderCatalog] = useState<ProviderCatalogItem[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const [selectedProviderModel, setSelectedProviderModel] = useState<string | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [activeGptId, setActiveGptId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/ai/providers', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (active && Array.isArray(payload?.providers)) {
+          setProviderCatalog(payload.providers as ProviderCatalogItem[]);
+        }
+      })
+      .catch(() => {
+        // The chat continues to use automatic provider selection if the catalog is unavailable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Composer state
   const [composerValue, setComposerValue] = useState('');
@@ -169,13 +199,59 @@ export default function ChatWorkspace() {
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
-
+ feature/advanced-ai-image-backend
   // Subscriber auth is restored from a device-scoped, HttpOnly cookie on every page load.
+=======
+  const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
+  const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/google/session', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (active) setGoogleUser(payload?.user ?? null);
+      })
+      .catch(() => {
+        if (active) setGoogleUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('googleAuthError');
+    if (authError) {
+      window.alert(authError);
+      params.delete('googleAuthError');
+    }
+    if (params.get('subscriberSignIn') === '1') {
+      queueMicrotask(() => setSubscriberAuthModalOpen(true));
+      params.delete('subscriberSignIn');
+    }
+    const query = params.toString();
+    window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }, []);
+
+  const handleGoogleSignIn = useCallback(() => {
+    window.location.assign('/api/auth/google');
+  }, []);
+
+  const handleGoogleSignOut = useCallback(async () => {
+    try {
+      await fetch('/api/auth/google/logout', { method: 'POST' });
+    } finally {
+      setGoogleUser(null);
+    }
+  }, []);
+
+  // Subscriber authentication held strictly in JS/React memory (never localStorage) main
   const [subscriberSession, setSubscriberSession] = useState<{
     token: string;
     user: AuthenticatedSubscriber;
   } | null>(null);
-  const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
   const [pendingUnlockNodeId, setPendingUnlockNodeId] = useState<string | null>(null);
 
   // Restore the signed-in subscriber after refresh or when opening another tab.
@@ -372,7 +448,7 @@ export default function ChatWorkspace() {
       if (options?.gptId !== undefined) setActiveGptId(options.gptId);
       if (isMobile) setSidebarOpen(false);
     },
-    [isMobile, setMobileSidebarOpen, setDesktopSidebarOpen]
+    [isMobile, setSidebarOpen]
   );
 
   // Global keyboard shortcuts
@@ -517,6 +593,8 @@ export default function ChatWorkspace() {
         body: JSON.stringify({
           messages: threadForApi,
           modelId: modelToUse,
+          providerId: selectedProvider || undefined,
+          providerModel: selectedProviderModel || undefined,
           webSearch,
           reasonMode,
           deepResearch,
@@ -664,12 +742,14 @@ export default function ChatWorkspace() {
       if ((err as Error).name === 'AbortError') {
         // Keep whatever was streamed before stopping
       } else {
-        const msg = err instanceof Error ? err.message : 'Unable to reach Gemini API.';
+        const msg = err instanceof Error
+          ? err.message
+          : 'Hoziana AI could not complete this request. Your original prompt is still saved in this chat.';
         updateTargetConversation(targetConv.id, isTemp, (prev) =>
           updateMessageNode(prev, assistantNodeId, (n) => ({
             ...n,
-            content: n.content || msg,
-            isError: !n.content,
+            content: n.content ? `${n.content}\n\n${msg}` : msg,
+            isError: true,
           }))
         );
       }
@@ -806,6 +886,8 @@ export default function ChatWorkspace() {
   };
 
   const handleSelectModel = (modelId: ModelId) => {
+    setSelectedProvider(null);
+    setSelectedProviderModel(null);
     setSelectedModel(modelId);
     if (activeConversation) {
       updateTargetConversation(activeConversation.id, isTemporary, (prev) => ({
@@ -928,6 +1010,9 @@ export default function ChatWorkspace() {
           if (tab) setSettingsTab(tab);
           setSettingsOpen(true);
         }}
+        googleUser={googleUser}
+        onGoogleSignIn={handleGoogleSignIn}
+        onGoogleSignOut={() => void handleGoogleSignOut()}
         hydrated={hydrated}
       />
 
@@ -940,6 +1025,13 @@ export default function ChatWorkspace() {
             onNewChat={() => handleNewChat()}
             selectedModel={effectiveModelId}
             onSelectModel={handleSelectModel}
+            providerOptions={providerCatalog}
+            selectedProvider={selectedProvider}
+            selectedProviderModel={selectedProviderModel}
+            onSelectProvider={(providerId, modelId) => {
+              setSelectedProvider(providerId);
+              setSelectedProviderModel(modelId);
+            }}
             isTemporary={isTemporary}
             onToggleTemporary={handleToggleTemporary}
             hasMessages={activeThread.length > 0}
@@ -1271,10 +1363,21 @@ export default function ChatWorkspace() {
           setConversations([]);
           setActiveConversationId(null);
         }}
+        selectedModel={effectiveModelId}
+        onSelectModel={handleSelectModel}
+        providerOptions={providerCatalog}
+        selectedProvider={selectedProvider}
+        selectedProviderModel={selectedProviderModel}
+        onSelectProvider={(providerId, modelId) => {
+          setSelectedProvider(providerId);
+          setSelectedProviderModel(modelId);
+        }}
       />
 
       <SubscriberAuthModal
         isOpen={subscriberAuthModalOpen}
+        googleUser={googleUser}
+        onGoogleSignIn={handleGoogleSignIn}
         subscriber={subscriberSession?.user ?? null}
         pendingTaskNotice={Boolean(pendingUnlockNodeId)}
         onClose={() => {

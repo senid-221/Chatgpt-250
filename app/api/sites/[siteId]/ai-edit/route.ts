@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyUserSessionToken } from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-crypto';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { getGeminiClient } from '@/lib/gemini';
 import {
   getAlibabaApiKey,
@@ -10,11 +11,11 @@ import {
   selectPrimaryChatProvider,
 } from '@/lib/external-ai-tools';
 import {
-  getGeneratedSite,
   isValidSiteId,
   resolveRequestOrigin,
-  updateGeneratedSite,
-} from '@/lib/sites-store-server';
+  neonGetGeneratedSite,
+  neonUpdateGeneratedSite,
+} from '@/lib/neon-sites-store';
 
 interface AiEditPayload {
   title?: string;
@@ -48,8 +49,12 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
+feature/advanced-ai-image-backend
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
   const subscriber = verifyUserSessionToken(token);
+=======
+  const token = extractBearerToken(req.headers.get('authorization'));
+  const subscriber = await neonGetSubscriberFromSession(token); main
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to use AI editing.' },
@@ -63,7 +68,13 @@ export async function POST(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  const existing = getGeneratedSite(siteId, { origin });
+  let existing: Awaited<ReturnType<typeof neonGetGeneratedSite>>;
+  try {
+    existing = await neonGetGeneratedSite(siteId, { origin });
+  } catch (error) {
+    console.error('AI editor Neon read failed:', error);
+    return NextResponse.json({ error: 'Unable to load website from persistent storage.' }, { status: 500 });
+  }
   if (!existing) {
     return NextResponse.json({ error: 'Website not found.' }, { status: 404 });
   }
@@ -182,7 +193,9 @@ ${currentJs}
     );
   }
 
-  const saved = updateGeneratedSite({
+  let saved: Awaited<ReturnType<typeof neonUpdateGeneratedSite>>;
+  try {
+    saved = await neonUpdateGeneratedSite({
     siteId,
     ownerUserId: subscriber.userId,
     title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : existing.title,
@@ -190,7 +203,11 @@ ${currentJs}
     css: typeof parsed.css === 'string' ? parsed.css : currentCss,
     js: typeof parsed.js === 'string' ? parsed.js : currentJs,
     origin,
-  });
+    });
+  } catch (error) {
+    console.error('AI editor Neon save failed:', error);
+    return NextResponse.json({ error: 'Unable to save website to persistent storage.' }, { status: 500 });
+  }
 
   if (!saved.ok) {
     return NextResponse.json({ error: saved.error }, { status: saved.code });

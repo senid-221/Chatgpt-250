@@ -1,6 +1,8 @@
 import { FunctionDeclaration, Type } from '@google/genai';
 import { createGeneratedSite, toSiteSummary } from './sites-store-server';
+import { neonCreateGeneratedSite, toNeonSiteSummary } from './neon-sites-store';
 import type { DatabaseSync } from 'node:sqlite';
+import { getConfiguredCompatibleProviders } from './ai-provider-registry';
 
 export type OpenAIModel = 'gpt-4o-mini' | 'gpt-4o' | 'o3-mini';
 export type AlibabaModel = 'qwen-plus' | 'qwen-turbo' | 'qwen-max' | 'qwen2.5-72b-instruct';
@@ -142,13 +144,13 @@ export const EXTERNAL_AI_FUNCTION_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'check_external_provider_status',
     description:
-      'Check whether OpenAI API and Alibaba Cloud API credentials are configured on the server before delegating tasks.',
+      'Check which configured AI providers are available, including Gemini, OpenAI, Alibaba Cloud, OpenRouter, Groq, NVIDIA NIM, Cerebras, Hugging Face, DeepSeek, Mistral, Together AI, and Fireworks.',
     parameters: {
       type: Type.OBJECT,
       properties: {
         provider: {
           type: Type.STRING,
-          description: 'Provider to inspect: "all", "openai", or "alibaba_cloud".',
+          description: 'Provider to inspect: "all" or a configured provider ID.',
         },
       },
     },
@@ -263,21 +265,14 @@ export function selectPrimaryChatProvider(params: {
   userText?: string;
 }): PrimaryChatProvider {
   const { availability, userText = '' } = params;
-  if (availability.geminiConfigured) {
-    return 'gemini';
-  }
+  // Gemini is reserved for explicit image generation requests only.
+  const imageGenerationRequest = /\b(generate|create|make|draw|design|kora|nkore|unkorere|nyikorere|shushanya|tegura)\b.{0,60}\b(image|picture|photo|illustration|artwork|ifoto|amafoto|ishusho|amashusho)\b|\b(image|picture|photo)\s+generation\b/i.test(userText);
+  if (imageGenerationRequest && availability.geminiConfigured) return 'gemini';
   if (availability.openaiConfigured && availability.alibabaCloudConfigured) {
-    if (/\b(alibaba|dashscope|qwen)\b/i.test(userText)) {
-      return 'alibaba_cloud';
-    }
-    return 'openai';
+    return /\b(alibaba|dashscope|qwen)\b/i.test(userText) ? 'alibaba_cloud' : 'openai';
   }
-  if (availability.openaiConfigured) {
-    return 'openai';
-  }
-  if (availability.alibabaCloudConfigured) {
-    return 'alibaba_cloud';
-  }
+  if (availability.openaiConfigured) return 'openai';
+  if (availability.alibabaCloudConfigured) return 'alibaba_cloud';
   return 'none';
 }
 
@@ -484,7 +479,17 @@ export async function executeExternalAiTool(
     const css = typeof args?.css === 'string' ? args.css : '';
     const js = typeof args?.js === 'string' ? args.js : '';
 
-    const saved = createGeneratedSite(
+    const siteInput = {
+        ownerUserId,
+        title,
+        description,
+        html,
+        css,
+        js,
+        origin: options?.requestOrigin || '',
+      };
+    const saved = options?.sitesDbOverride
+      ? createGeneratedSite(
       {
         ownerUserId,
         title,
@@ -494,8 +499,9 @@ export async function executeExternalAiTool(
         js,
         origin: options?.requestOrigin || '',
       },
-      options?.sitesDbOverride
-    );
+      options.sitesDbOverride
+    )
+      : await neonCreateGeneratedSite(siteInput);
 
     if (!saved.ok) {
       return {
@@ -505,7 +511,7 @@ export async function executeExternalAiTool(
       };
     }
 
-    const summary = toSiteSummary(saved.site);
+    const summary = options?.sitesDbOverride ? toSiteSummary(saved.site) : toNeonSiteSummary(saved.site);
     return {
       ok: true,
       provider: 'system',
@@ -629,6 +635,12 @@ export async function executeExternalAiTool(
         openaiConfigured: availability.openaiConfigured,
         alibabaCloudConfigured: availability.alibabaCloudConfigured,
         alibabaRegion: availability.alibabaRegion,
+        additionalProviders: getConfiguredCompatibleProviders(env).map((item) => ({
+          id: item.id,
+          name: item.name,
+          freeTier: item.freeTier,
+          defaultModel: item.defaultModel,
+        })),
       },
     };
   }

@@ -15,49 +15,58 @@ if (parsed.searchParams.get('sslmode') !== 'require') {
 }
 
 const sql = neon(connectionString);
-const migration = await readFile(
-  new URL('../db/migrations/001_initial_hoziana_schema.sql', import.meta.url),
-  'utf8'
-);
+const accountSchema = await sql`
+  SELECT COUNT(*)::int AS count
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'users'
+    AND column_name IN ('id', 'email', 'status')
+`;
+if (accountSchema[0]?.count !== 3) {
+  throw new Error('Expected public.users with id, email, and status columns. No migration was run.');
+}
+const migrationFiles = [
+  '../db/migrations/001_initial_hoziana_schema.sql',
+  '../db/migrations/002_marketplace_existing_users.sql',
+];
 
 // Execute statements separately because Neon HTTP queries do not use a multi-command transaction.
-const statements = migration
-  .replace(/^\s*--.*$/gm, '')
-  .split(';')
-  .map((statement) => statement.trim())
-  .filter(Boolean);
-
-for (const statement of statements) {
-  await sql.query(statement);
+for (const file of migrationFiles) {
+  const migration = await readFile(new URL(file, import.meta.url), 'utf8');
+  const statements = migration
+    .replace(/^\s*--.*$/gm, '')
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+  for (const statement of statements) await sql.query(statement);
 }
+
+const required = [
+  'schema_migrations',
+  'marketplace_categories',
+  'marketplace_profiles',
+  'marketplace_credentials',
+  'marketplace_listings',
+  'marketplace_listing_images',
+  'marketplace_reviews',
+  'marketplace_reports',
+  'marketplace_audit_log',
+];
 
 const tables = await sql`
   SELECT table_name
   FROM information_schema.tables
   WHERE table_schema = 'public'
-    AND table_name IN (
-      'admin_credentials',
-      'subscribers',
-      'access_requests',
-      'generated_sites',
-      'schema_migrations'
-    )
+    AND table_name = ANY(${required})
   ORDER BY table_name
 `;
 
 const names = new Set(tables.map((row) => row.table_name));
-const required = [
-  'admin_credentials',
-  'subscribers',
-  'access_requests',
-  'generated_sites',
-  'schema_migrations',
-];
 const missing = required.filter((name) => !names.has(name));
 
 if (missing.length) {
   throw new Error(`Migration incomplete. Missing tables: ${missing.join(', ')}`);
 }
 
-console.log('Hoziana Neon schema migration completed.');
+console.log('Hoziana Marketplace migrations completed. Existing Education tables were not altered.');
 console.log(`Verified tables: ${required.join(', ')}`);

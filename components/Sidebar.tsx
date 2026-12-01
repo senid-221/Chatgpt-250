@@ -51,8 +51,11 @@ interface SidebarProps {
   onDeleteConversation: (id: string) => void;
   onMoveToProject: (id: string, projectId: string | null) => void;
   onShareConversation: (id: string) => void;
-  onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts') => void;
+  onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts' | 'models' | 'providers') => void;
   hydrated?: boolean;
+  googleUser?: { name: string; email: string; picture: string | null } | null;
+  onGoogleSignIn: () => void;
+  onGoogleSignOut: () => void;
 }
 
 export default function Sidebar({
@@ -80,6 +83,9 @@ export default function Sidebar({
   onShareConversation,
   onOpenSettings,
   hydrated = true,
+  googleUser = null,
+  onGoogleSignIn,
+  onGoogleSignOut,
 }: SidebarProps) {
   const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
   const [moveSubmenuId, setMoveSubmenuId] = useState<string | null>(null);
@@ -143,477 +149,55 @@ export default function Sidebar({
             : 'w-[260px] -translate-x-full md:w-0 md:translate-x-0 md:border-r-0'
         }`}
       >
-        {/* Top Row Controls */}
+        {/* Simplified Hoziana navigation */}
         <div className="flex items-center justify-between px-3 pt-3 pb-2 shrink-0">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-lg text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] hover:text-[#0D0D0D] dark:hover:text-white transition-colors"
-              aria-label="Close sidebar"
-              title="Close sidebar"
-            >
-              <PanelLeftClose className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              className="p-2 rounded-lg text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] hover:text-[#0D0D0D] dark:hover:text-white transition-colors"
-              aria-label="Search chats"
-              title="Search chats (Ctrl+K)"
-            >
-              <Search className="w-[18px] h-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNewChat({ projectId: activeProjectId })}
-              className="p-2 rounded-lg text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] hover:text-[#0D0D0D] dark:hover:text-white transition-colors"
-              aria-label="New chat"
-              title="New chat (Ctrl+Shift+O)"
-            >
-              <SquarePen className="w-[18px] h-[18px]" />
-            </button>
-          </div>
+          <button type="button" onClick={onClose} className="p-2 rounded-lg text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]" aria-label="Close sidebar"><PanelLeftClose className="w-5 h-5" /></button>
+          <span className="text-sm font-semibold text-[#0D0D0D] dark:text-[#ECECEC]">Hoziana</span>
+          <span className="w-9" />
         </div>
-
-        {/* Scrollable Content */}
-        <nav className="flex-1 overflow-y-auto px-2 pb-3 space-y-4">
-          {/* Primary Links */}
-          <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                onSelectProject(null);
-                onNewChat({ projectId: null, gptId: null });
-              }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors whitespace-nowrap"
-            >
-              <span className="w-6 h-6 rounded-full border border-[#E5E5E5] dark:border-[#383838] bg-white dark:bg-[#212121] flex items-center justify-center shrink-0">
-                <ChatGPTLogo className="w-3.5 h-3.5" />
-              </span>
-              <span>New chat</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors whitespace-nowrap"
-            >
-              <Search className="w-4 h-4 ml-1 text-[#5D5D5D] dark:text-[#B4B4B4] shrink-0" />
-              <span>Search chats</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenLibrary}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors whitespace-nowrap"
-            >
-              <Images className="w-4 h-4 ml-1 text-[#5D5D5D] dark:text-[#B4B4B4] shrink-0" />
-              <span>Library</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenTaskHistory}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors whitespace-nowrap"
-            >
-              <History className="w-4 h-4 ml-1 text-[#5D5D5D] dark:text-[#B4B4B4] shrink-0" />
-              <span>Task History</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenExploreGpts}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors whitespace-nowrap"
-            >
-              <Compass className="w-4 h-4 ml-1 text-[#5D5D5D] dark:text-[#B4B4B4] shrink-0" />
-              <span>Explore GPTs</span>
-            </button>
-          </div>
-
-          {/* GPTs Quick List */}
-          <div>
-            <div className="px-2.5 pb-1 text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">
-              GPTs
-            </div>
-            <div className="space-y-0.5">
-              {gpts.slice(0, 3).map((gpt) => (
-                <button
-                  key={gpt.id}
-                  type="button"
-                  onClick={() => onNewChat({ gptId: gpt.id, projectId: null })}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors text-left"
-                >
-                  <span
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold text-white shrink-0"
-                    style={{ backgroundColor: gpt.accentColor }}
-                  >
-                    {gpt.name.slice(0, 1)}
-                  </span>
-                  <span className="truncate">{gpt.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Projects Section */}
-          <div>
-            <div className="flex items-center justify-between px-2.5 pb-1">
-              <span className="text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">
-                Projects
-              </span>
-              <button
-                type="button"
-                onClick={onOpenNewProject}
-                className="p-1 rounded-md text-[#737373] dark:text-[#8E8E8E] hover:text-[#0D0D0D] dark:hover:text-white hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors"
-                aria-label="New project"
-                title="New project"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="space-y-0.5">
-              {projects.map((proj) => {
-                const isSelected = activeProjectId === proj.id;
+        <nav className="flex-1 overflow-y-auto px-2 pb-3 space-y-1">
+          <button type="button" onClick={() => { onSelectProject(null); onNewChat({ projectId: null, gptId: null }); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><SquarePen className="w-4 h-4" /> New Task</button>
+          <button type="button" onClick={onOpenTaskHistory} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><History className="w-4 h-4" /> Chat History</button>
+          <button type="button" onClick={() => onOpenSettings('general')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Settings className="w-4 h-4" /> Settings</button>
+          <button type="button" onClick={() => onOpenSettings('models')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><SlidersHorizontal className="w-4 h-4" /> Models</button>
+          <button type="button" onClick={() => onOpenSettings('providers')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Compass className="w-4 h-4" /> Providers</button>
+          <button type="button" onClick={onOpenTaskHistory} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><History className="w-4 h-4" /> Payment History</button>
+          <a href="https://github.com/senid-221/Chatgpt-250/issues/new" target="_blank" rel="noreferrer" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><span className="w-4 h-4 rounded-full border border-current text-[10px] leading-[14px] text-center font-semibold">?</span> Report a Problem</a>
+          <div className="pt-3 pb-1 px-3 text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">Recent chats</div>
+          {groups.length === 0 ? (hydrated ? <div className="px-3 py-3 text-xs text-[#737373] dark:text-[#8E8E8E]">No chat history yet.</div> : null) : groups.map((group) => (
+            <div key={group.label} className="space-y-0.5">
+              <div className="px-3 pt-2 pb-1 text-xs text-[#737373] dark:text-[#8E8E8E]">{group.label}</div>
+              {group.items.map((conv) => {
+                const isActive = conv.id === activeConversationId;
+                const isRenaming = renamingId === conv.id;
+                const isMenuOpen = menuOpenForId === conv.id;
                 return (
-                  <button
-                    key={proj.id}
-                    type="button"
-                    onClick={() => onSelectProject(isSelected ? null : proj.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-sm transition-colors text-left ${
-                      isSelected
-                        ? 'bg-[#E5E5E5] dark:bg-[#2F2F2F] text-[#0D0D0D] dark:text-white font-medium'
-                        : 'text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Folder className="w-4 h-4 shrink-0" style={{ color: proj.color }} />
-                      <span className="truncate">{proj.name}</span>
-                    </span>
-                    {isSelected && (
-                      <X className="w-3.5 h-3.5 text-[#737373] shrink-0" aria-hidden="true" />
-                    )}
-                  </button>
+                  <div key={conv.id} data-chat-menu className={`group relative flex items-center rounded-lg ${isActive ? 'bg-[#E5E5E5] dark:bg-[#2F2F2F]' : 'hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]'}`}>
+                    {isRenaming ? <form className="flex-1 flex items-center gap-1 px-2 py-1" onSubmit={(e) => { e.preventDefault(); commitRename(conv.id); }}><input type="text" autoFocus value={renameValue} onChange={(e) => setRenameValue(e.target.value)} onBlur={() => commitRename(conv.id)} onKeyDown={(e) => { if (e.key === 'Escape') setRenamingId(null); }} aria-label="Rename conversation" className="w-full bg-white dark:bg-[#212121] border border-[#D4D4D4] dark:border-[#4A4A4A] rounded px-1.5 py-0.5 text-sm text-[#0D0D0D] dark:text-white focus:outline-none" /></form> : <>
+                      <button type="button" onClick={() => onSelectConversation(conv.id)} className="flex-1 min-w-0 flex items-center gap-2 px-3 py-2 text-left text-sm text-[#0D0D0D] dark:text-[#ECECEC]">{conv.pinned && <Pin className="w-3 h-3 text-[#737373] shrink-0" />}<span className="truncate">{conv.title}</span></button>
+                      <button type="button" onClick={(ev) => { ev.stopPropagation(); setMenuOpenForId(isMenuOpen ? null : conv.id); setMoveSubmenuId(null); }} className={`mr-1 p-1.5 rounded-md text-[#5D5D5D] dark:text-[#B4B4B4] transition-opacity ${isActive || isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`} aria-label={`Options for ${conv.title}`}><MoreHorizontal className="w-4 h-4" /></button>
+                    </>}
+                    {isMenuOpen && <div role="menu" className="absolute right-1 top-9 z-50 w-48 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-lg py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]">
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpenForId(null); onShareConversation(conv.id); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Share className="w-4 h-4" /> Share</button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpenForId(null); setRenamingId(conv.id); setRenameValue(conv.title); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Pencil className="w-4 h-4" /> Rename</button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpenForId(null); onTogglePin(conv.id); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left">{conv.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />} {conv.pinned ? 'Unpin' : 'Pin chat'}</button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpenForId(null); onArchiveConversation(conv.id); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Archive className="w-4 h-4" /> Archive</button>
+                      <button type="button" role="menuitem" onClick={() => { setMenuOpenForId(null); onDeleteConversation(conv.id); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-red-600 hover:bg-red-50 text-left"><Trash2 className="w-4 h-4" /> Delete</button>
+                    </div>}
+                  </div>
                 );
               })}
             </div>
-          </div>
-
-          {/* Chronological Chats */}
-          <div className="space-y-4">
-            {groups.length === 0 ? (
-              hydrated ? (
-                <div className="px-2.5 py-3 text-xs text-[#737373] dark:text-[#8E8E8E]">
-                  {activeProjectId ? 'No chats in this project yet.' : 'No saved chats yet.'}
-                </div>
-              ) : null
-            ) : (
-              groups.map((group) => (
-                <div key={group.label}>
-                  <div className="px-2.5 pb-1 text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">
-                    {group.label}
-                  </div>
-                  <div className="space-y-0.5">
-                    {group.items.map((conv) => {
-                      const isActive = conv.id === activeConversationId;
-                      const isRenaming = renamingId === conv.id;
-                      const isMenuOpen = menuOpenForId === conv.id;
-
-                      return (
-                        <div
-                          key={conv.id}
-                          data-chat-menu
-                          className={`group relative flex items-center rounded-lg transition-colors ${
-                            isActive
-                              ? 'bg-[#E5E5E5] dark:bg-[#2F2F2F]'
-                              : 'hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]'
-                          }`}
-                        >
-                          {isRenaming ? (
-                            <form
-                              className="flex-1 flex items-center gap-1 px-2 py-1"
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                commitRename(conv.id);
-                              }}
-                            >
-                              <input
-                                type="text"
-                                autoFocus
-                                value={renameValue}
-                                onChange={(e) => setRenameValue(e.target.value)}
-                                onBlur={() => commitRename(conv.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Escape') {
-                                    setRenamingId(null);
-                                  }
-                                }}
-                                aria-label="Rename conversation"
-                                className="w-full bg-white dark:bg-[#212121] border border-[#D4D4D4] dark:border-[#4A4A4A] rounded px-1.5 py-0.5 text-sm text-[#0D0D0D] dark:text-white focus:outline-none"
-                              />
-                            </form>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onSelectConversation(conv.id)}
-                                className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-2 text-left text-sm text-[#0D0D0D] dark:text-[#ECECEC]"
-                              >
-                                {conv.pinned && (
-                                  <Pin className="w-3 h-3 text-[#737373] dark:text-[#8E8E8E] shrink-0" />
-                                )}
-                                <span className="truncate">{conv.title}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setMenuOpenForId(isMenuOpen ? null : conv.id);
-                                  setMoveSubmenuId(null);
-                                }}
-                                className={`mr-1 p-1.5 rounded-md text-[#5D5D5D] dark:text-[#B4B4B4] hover:text-[#0D0D0D] dark:hover:text-white transition-opacity ${
-                                  isActive || isMenuOpen
-                                    ? 'opacity-100'
-                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
-                                }`}
-                                aria-label={`Options for ${conv.title}`}
-                              >
-                                <MoreHorizontal className="w-4 h-4" />
-                              </button>
-                            </>
-                          )}
-
-                          {isMenuOpen && (
-                            <div
-                              role="menu"
-                              className="absolute right-1 top-9 z-50 w-48 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-lg py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]"
-                            >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenuOpenForId(null);
-                                  onShareConversation(conv.id);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-                              >
-                                <Share className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                <span>Share</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenuOpenForId(null);
-                                  setRenamingId(conv.id);
-                                  setRenameValue(conv.title);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-                              >
-                                <Pencil className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                <span>Rename</span>
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenuOpenForId(null);
-                                  onTogglePin(conv.id);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-                              >
-                                {conv.pinned ? (
-                                  <>
-                                    <PinOff className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                    <span>Unpin</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Pin className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                    <span>Pin chat</span>
-                                  </>
-                                )}
-                              </button>
-
-                              {/* Move to Project */}
-                              <div className="relative">
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() =>
-                                    setMoveSubmenuId(moveSubmenuId === conv.id ? null : conv.id)
-                                  }
-                                  className="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-                                >
-                                  <span className="flex items-center gap-2.5">
-                                    <Folder className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                    <span>Move to project</span>
-                                  </span>
-                                </button>
-                                {moveSubmenuId === conv.id && (
-                                  <div className="mx-2 my-1 rounded-lg border border-[#E5E5E5] dark:border-[#424242] bg-[#F9F9F9] dark:bg-[#242424] py-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        onMoveToProject(conv.id, null);
-                                        setMenuOpenForId(null);
-                                      }}
-                                      className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-[#ECECEC] dark:hover:bg-[#343434]"
-                                    >
-                                      <span>None</span>
-                                      {!conv.projectId && <Check className="w-3.5 h-3.5" />}
-                                    </button>
-                                    {projects.map((p) => (
-                                      <button
-                                        key={p.id}
-                                        type="button"
-                                        onClick={() => {
-                                          onMoveToProject(conv.id, p.id);
-                                          setMenuOpenForId(null);
-                                        }}
-                                        className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs hover:bg-[#ECECEC] dark:hover:bg-[#343434]"
-                                      >
-                                        <span className="truncate">{p.name}</span>
-                                        {conv.projectId === p.id && <Check className="w-3.5 h-3.5" />}
-                                      </button>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenuOpenForId(null);
-                                  onArchiveConversation(conv.id);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-                              >
-                                <Archive className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                                <span>Archive</span>
-                              </button>
-                              <div className="my-1 border-t border-[#EBEBEB] dark:border-[#3E3E3E]" />
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMenuOpenForId(null);
-                                  onDeleteConversation(conv.id);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3 py-2 text-[#DC2626] dark:text-[#F87171] hover:bg-[#FEF2F2] dark:hover:bg-[#3B2323] text-left"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                                <span>Delete</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          ))}
         </nav>
-
-        {/* Bottom User Profile Bar */}
+        {/* Google sign-in area pinned at the bottom */}
         <div ref={profileRef} className="relative border-t border-[#EBEBEB] dark:border-[#262626] p-2 shrink-0">
-          {profileMenuOpen && (
-            <div
-              role="menu"
-              className="absolute bottom-14 left-2 right-2 z-50 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-xl py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]"
-            >
-              <div className="px-3 py-2 border-b border-[#F0F0F0] dark:border-[#3E3E3E]">
-                <div className="font-medium truncate">{settings.userName}</div>
-                <div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">
-                  {settings.userEmail}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onOpenExploreGpts();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-              >
-                <Compass className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>My GPTs</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onOpenSettings('personalization');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-              >
-                <SlidersHorizontal className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>Customize Hoziana</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onOpenSettings('general');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-              >
-                <Settings className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>Settings</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onOpenSettings('shortcuts');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-              >
-                <Keyboard className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>Keyboard shortcuts</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setProfileMenuOpen(false);
-                  onOpenSettings('data');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] dark:hover:bg-[#3B3B3B] text-left"
-              >
-                <MessageSquare className="w-4 h-4 text-[#5D5D5D] dark:text-[#B4B4B4]" />
-                <span>Archived chats</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setProfileMenuOpen((v) => !v)}
-            className="w-full flex items-center justify-between gap-2.5 px-2 py-2 rounded-xl hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors text-left"
-            aria-label="Open user profile menu"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#10A37F] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                {initials || 'U'}
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] truncate">
-                  {settings.userName}
-                </div>
-                <div className="text-xs text-[#737373] dark:text-[#9B9B9B]">{settings.plan}</div>
-              </div>
-            </div>
+          {profileMenuOpen && <div role="menu" className="absolute bottom-14 left-2 right-2 z-50 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-xl py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]">
+            <div className="px-3 py-2 border-b border-[#F0F0F0] dark:border-[#3E3E3E]"><div className="font-medium truncate">{googleUser?.name || settings.userName}</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{googleUser?.email || settings.userEmail || 'Not signed in'}</div></div>
+            <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onOpenSettings('general'); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Settings className="w-4 h-4" /> Settings</button>{googleUser ? <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onGoogleSignOut(); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left">Sign out of Google</button> : <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onGoogleSignIn(); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left">Continue with Google</button>}
+          </div>}
+          <button type="button" onClick={() => setProfileMenuOpen((v) => !v)} className="w-full flex items-center justify-between gap-2.5 px-2 py-2 rounded-xl hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors text-left" aria-label="Google account menu">
+            <div className="flex items-center gap-2.5 min-w-0"><div className="w-8 h-8 rounded-full bg-[#4285F4] text-white text-xs font-semibold flex items-center justify-center shrink-0 overflow-hidden">{googleUser?.picture ? <img src={googleUser.picture} alt="" className="w-full h-full object-cover" /> : 'G'}</div><div className="min-w-0"><div className="text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] truncate">{googleUser ? googleUser.name : 'Google sign-in'}</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{googleUser?.email || 'Sign in to your account'}</div></div></div>
           </button>
         </div>
       </aside>
