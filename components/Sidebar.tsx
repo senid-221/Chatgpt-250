@@ -51,7 +51,7 @@ interface SidebarProps {
   onDeleteConversation: (id: string) => void;
   onMoveToProject: (id: string, projectId: string | null) => void;
   onShareConversation: (id: string) => void;
-  onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts') => void;
+  onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts' | 'models' | 'providers') => void;
   hydrated?: boolean;
 }
 
@@ -153,6 +153,10 @@ export default function Sidebar({
           <button type="button" onClick={() => { onSelectProject(null); onNewChat({ projectId: null, gptId: null }); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><SquarePen className="w-4 h-4" /> New Task</button>
           <button type="button" onClick={onOpenTaskHistory} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><History className="w-4 h-4" /> Chat History</button>
           <button type="button" onClick={() => onOpenSettings('general')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Settings className="w-4 h-4" /> Settings</button>
+          <button type="button" onClick={() => onOpenSettings('models')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><SlidersHorizontal className="w-4 h-4" /> Models</button>
+          <button type="button" onClick={() => onOpenSettings('providers')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Compass className="w-4 h-4" /> Providers</button>
+          <button type="button" onClick={onOpenTaskHistory} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><History className="w-4 h-4" /> Payment History</button>
+          <a href="https://github.com/senid-221/Chatgpt-250/issues/new" target="_blank" rel="noreferrer" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><span className="w-4 h-4 rounded-full border border-current text-[10px] leading-[14px] text-center font-semibold">?</span> Report a Problem</a>
           <div className="pt-3 pb-1 px-3 text-xs font-medium text-[#737373] dark:text-[#8E8E8E]">Recent chats</div>
           {groups.length === 0 ? (hydrated ? <div className="px-3 py-3 text-xs text-[#737373] dark:text-[#8E8E8E]">No chat history yet.</div> : null) : groups.map((group) => (
             <div key={group.label} className="space-y-0.5">
