@@ -3,6 +3,7 @@
 import React, { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Clock3, Loader2, LogIn, PackagePlus, RefreshCw, Store } from 'lucide-react';
 
+type LocationOption = { id: string; name: string };
 type Category = { category_id: string; name_rw: string; name_en: string; description?: string; listing_kind: string; requires_credential_review: boolean };
 type Seller = { profile_id: string; category_id: string; display_name: string; business_name: string | null; description: string; email: string; phone: string; whatsapp: string; province: string | null; district: string | null; sector: string | null; status: string; verification_status: string; created_at: number | string };
 type Listing = { listing_id: string; listing_kind: string; title: string; description: string | null; price_frw: number | string | null; status: string; created_at: number | string };
@@ -13,6 +14,12 @@ const labelClass = 'mb-1.5 block text-xs font-medium text-[#404040] dark:text-[#
 
 export default function MarketplaceSellerPortal() {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [provinces, setProvinces] = useState<LocationOption[]>([]);
+  const [districts, setDistricts] = useState<LocationOption[]>([]);
+  const [sectors, setSectors] = useState<LocationOption[]>([]);
+  const [cells, setCells] = useState<LocationOption[]>([]);
+  const [villages, setVillages] = useState<LocationOption[]>([]);
+  const [locationError, setLocationError] = useState('');
   const [data, setData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -23,7 +30,7 @@ export default function MarketplaceSellerPortal() {
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialUploading, setCredentialUploading] = useState(false);
   const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
-  const [form, setForm] = useState({ categoryId: '', displayName: '', businessName: '', description: '', phone: '', whatsapp: '', province: 'Kigali City', district: '', sector: '', cell: '', village: '', profilePhotoUrl: '' });
+  const [form, setForm] = useState({ categoryId: '', displayName: '', businessName: '', description: '', phone: '', whatsapp: '', province: '', district: '', sector: '', cell: '', village: '', provinceLocationId: '', districtLocationId: '', sectorLocationId: '', cellLocationId: '', villageLocationId: '', profilePhotoUrl: '' });
   const [listing, setListing] = useState({ categoryId: '', kind: 'product', title: '', description: '', priceFrw: '' });
 
   const load = useCallback(async () => {
@@ -57,6 +64,42 @@ export default function MarketplaceSellerPortal() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/marketplace/locations?level=province', { cache: 'force-cache' })
+      .then((r) => r.json()).then((p) => { if (active && Array.isArray(p.locations)) setProvinces(p.locations); else if (active) setLocationError(p.error || 'Location directory ntiraboneka.'); })
+      .catch(() => { if (active) setLocationError('Ntibyashobotse kubona urutonde rw’aho ukorera.'); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!form.provinceLocationId) { setDistricts([]); return; }
+    let active = true;
+    fetch('/api/marketplace/locations?level=district&parentId=' + encodeURIComponent(form.provinceLocationId), { cache: 'force-cache' })
+      .then((r) => r.json()).then((p) => { if (active) setDistricts(Array.isArray(p.locations) ? p.locations : []); });
+    return () => { active = false; };
+  }, [form.provinceLocationId]);
+  useEffect(() => {
+    if (!form.districtLocationId) { setSectors([]); return; }
+    let active = true;
+    fetch('/api/marketplace/locations?level=sector&parentId=' + encodeURIComponent(form.districtLocationId), { cache: 'force-cache' })
+      .then((r) => r.json()).then((p) => { if (active) setSectors(Array.isArray(p.locations) ? p.locations : []); });
+    return () => { active = false; };
+  }, [form.districtLocationId]);
+  useEffect(() => {
+    if (!form.sectorLocationId) { setCells([]); return; }
+    let active = true;
+    fetch('/api/marketplace/locations?level=cell&parentId=' + encodeURIComponent(form.sectorLocationId), { cache: 'force-cache' })
+      .then((r) => r.json()).then((p) => { if (active) setCells(Array.isArray(p.locations) ? p.locations : []); });
+    return () => { active = false; };
+  }, [form.sectorLocationId]);
+  useEffect(() => {
+    if (!form.cellLocationId) { setVillages([]); return; }
+    let active = true;
+    fetch('/api/marketplace/locations?level=village&parentId=' + encodeURIComponent(form.cellLocationId), { cache: 'force-cache' })
+      .then((r) => r.json()).then((p) => { if (active) setVillages(Array.isArray(p.locations) ? p.locations : []); });
+    return () => { active = false; };
+  }, [form.cellLocationId]);
 
   const register = async (event: FormEvent) => {
     event.preventDefault();
@@ -189,11 +232,12 @@ export default function MarketplaceSellerPortal() {
               <div><label className={labelClass}>Icyiciro cy’ubucuruzi *</label><select required className={fieldClass} value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}><option value="">Hitamo icyiciro</option>{categories.map((c) => <option key={c.category_id} value={c.category_id}>{c.name_rw}{c.requires_credential_review ? ' · Bisaba ibyangombwa' : ''}</option>)}</select></div>
               <div><label className={labelClass}>Telefone *</label><input required type="tel" placeholder="+250..." className={fieldClass} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
               <div><label className={labelClass}>WhatsApp *</label><input required type="tel" placeholder="+250..." className={fieldClass} value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
-              <div><label className={labelClass}>Intara / Umujyi</label><input className={fieldClass} value={form.province} onChange={(e) => setForm({ ...form, province: e.target.value })} /></div>
-              <div><label className={labelClass}>Akarere</label><input className={fieldClass} value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} /></div>
-              <div><label className={labelClass}>Umurenge</label><input className={fieldClass} value={form.sector} onChange={(e) => setForm({ ...form, sector: e.target.value })} /></div>
-              <div><label className={labelClass}>Akagari</label><input className={fieldClass} value={form.cell} onChange={(e) => setForm({ ...form, cell: e.target.value })} /></div>
-              <div><label className={labelClass}>Umudugudu</label><input className={fieldClass} value={form.village} onChange={(e) => setForm({ ...form, village: e.target.value })} /></div>
+              <div><label className={labelClass}>Intara / Umujyi *</label><select required className={fieldClass} value={form.provinceLocationId} onChange={(e) => setForm({ ...form, provinceLocationId: e.target.value, districtLocationId: '', sectorLocationId: '', cellLocationId: '', villageLocationId: '' })}><option value="">Hitamo Intara</option>{provinces.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+              <div><label className={labelClass}>Akarere *</label><select required disabled={!form.provinceLocationId} className={fieldClass} value={form.districtLocationId} onChange={(e) => setForm({ ...form, districtLocationId: e.target.value, sectorLocationId: '', cellLocationId: '', villageLocationId: '' })}><option value="">Hitamo Akarere</option>{districts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+              <div><label className={labelClass}>Umurenge *</label><select required disabled={!form.districtLocationId} className={fieldClass} value={form.sectorLocationId} onChange={(e) => setForm({ ...form, sectorLocationId: e.target.value, cellLocationId: '', villageLocationId: '' })}><option value="">Hitamo Umurenge</option>{sectors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+              <div><label className={labelClass}>Akagari *</label><select required disabled={!form.sectorLocationId} className={fieldClass} value={form.cellLocationId} onChange={(e) => setForm({ ...form, cellLocationId: e.target.value, villageLocationId: '' })}><option value="">Hitamo Akagari</option>{cells.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+              <div><label className={labelClass}>Umudugudu *</label><select required disabled={!form.cellLocationId} className={fieldClass} value={form.villageLocationId} onChange={(e) => setForm({ ...form, villageLocationId: e.target.value })}><option value="">Hitamo Umudugudu</option>{villages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
+              {locationError && <p role="alert" className="sm:col-span-2 text-xs text-red-600">{locationError} Database igomba kubanza guhabwa location migration n’amakuru yayo.</p>}
             </div>
             <div><label className={labelClass}>Ibisobanuro by’ubucuruzi</label><textarea rows={4} maxLength={2000} className={fieldClass} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
             <div><label className={labelClass}>Ifoto cyangwa logo (HTTPS URL, niba ihari)</label><input type="url" className={fieldClass} value={form.profilePhotoUrl} onChange={(e) => setForm({ ...form, profilePhotoUrl: e.target.value })} /></div>
