@@ -50,6 +50,7 @@ export default async function SitePreviewPage({
     html: site.html,
     css: site.css,
     js: site.js,
+    files: site.files || [],
   });
 
   return (
