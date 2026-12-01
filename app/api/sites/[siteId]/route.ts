@@ -19,7 +19,7 @@ export async function GET(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  let site;
+  let site: Awaited<ReturnType<typeof neonGetGeneratedSite>>;
   try { site = await neonGetGeneratedSite(siteId, { origin }); } catch (error) {
     console.error('Generated site Neon read failed:', error);
     return NextResponse.json({ error: 'Unable to load website. Check Neon DATABASE_URL and database schema.' }, { status: 500 });
@@ -79,7 +79,7 @@ export async function PUT(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  let result;
+  let result: Awaited<ReturnType<typeof neonUpdateGeneratedSite>>;
   try { result = await neonUpdateGeneratedSite({
     siteId,
     ownerUserId: subscriber.userId,
@@ -127,7 +127,7 @@ export async function DELETE(
   }
 
   const { siteId } = await context.params;
-  let result;
+  let result: Awaited<ReturnType<typeof neonDeleteGeneratedSite>>;
   try { result = await neonDeleteGeneratedSite(siteId, subscriber.userId); } catch (error) {
     console.error('Generated site Neon deletion failed:', error);
     return NextResponse.json({ error: 'Unable to delete website. Check Neon DATABASE_URL and database schema.' }, { status: 500 });
