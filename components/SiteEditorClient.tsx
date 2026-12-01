@@ -23,6 +23,10 @@ import {
   Smartphone,
   Tablet,
   Sparkles,
+  Terminal,
+  Play,
+  PackageSearch,
+  Wrench,
 } from 'lucide-react';
 import type { AuthenticatedSubscriber, WorkspaceFile, WorkspaceHistoryEntry } from '@/lib/types';
 import SubscriberAuthModal from './SubscriberAuthModal';
@@ -95,6 +99,10 @@ export default function SiteEditorClient({
   const [projectHistory, setProjectHistory] = useState<WorkspaceHistoryEntry[]>(initialHistory || []);
   const [debugPrompt, setDebugPrompt] = useState('Find bugs, broken interactions, accessibility issues and responsive layout problems. Suggest safe fixes.');
   const [debugging, setDebugging] = useState(false);
+  const [terminalCommand, setTerminalCommand] = useState('help');
+  const [terminalRunning, setTerminalRunning] = useState(false);
+  const [terminalResult, setTerminalResult] = useState<{ command: string; exitCode: number; output: string[]; diagnostics: Array<{ severity: string; code: string; file: string; message: string; suggestion: string }>; dependencies: { declared: string[]; detected: string[]; missing: string[] } } | null>(null);
+
   const [debugReport, setDebugReport] = useState<{ summary: string; severity: string; findings: Array<{ title: string; severity: string; file: string; line?: number; explanation: string; fix: string }>; fixedFiles?: WorkspaceFile[]; tests: string[] } | null>(null);
 
   // Authentication held strictly in React state (never localStorage)
@@ -332,13 +340,13 @@ export default function SiteEditorClient({
     const next = files.filter((file) => file.path !== activeFile.path);
     syncCoreFiles(next); setActiveFilePath(next[0].path); setSaveNotice('File deleted from workspace. Save & Publish to persist it.');
   };
-  const runAiDebug = async () => {
+  const runAiDebug = async (promptOverride?: string) => {
     if (!sessionToken) { setAuthModalOpen(true); return; }
     setDebugging(true); setSaveError(null); setDebugReport(null);
     try {
       const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/debug`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: JSON.stringify({ instruction: debugPrompt, files }),
+        body: JSON.stringify({ instruction: promptOverride || debugPrompt, files }),
       });
       const data = await response.json() as { report?: typeof debugReport; error?: string };
       if (!response.ok || !data.report) {
@@ -348,6 +356,37 @@ export default function SiteEditorClient({
       setDebugReport(data.report);
     } catch { setSaveError('Network error during AI debugging.'); }
     finally { setDebugging(false); }
+  };
+  const runTerminalCommand = async (commandOverride?: string) => {
+    const command = (commandOverride || terminalCommand).trim();
+    if (!command) return;
+    if (!sessionToken) { setAuthModalOpen(true); return; }
+    setTerminalRunning(true);
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/tools`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ command, files }),
+      });
+      const data = await response.json() as { result?: NonNullable<typeof terminalResult>; error?: string };
+      if (!response.ok || !data.result) {
+        if (response.status === 401) { setSessionToken(null); setSubscriber(null); setAuthModalOpen(true); }
+        setSaveError(data.error || 'Project command failed.');
+        return;
+      }
+      setTerminalResult(data.result);
+      setTerminalCommand(command);
+    } catch {
+      setSaveError('Network error while running project diagnostics.');
+    } finally {
+      setTerminalRunning(false);
+    }
+  };
+  const askAiToFixBuildErrors = () => {
+    if (!terminalResult) return;
+    const summary = terminalResult.diagnostics.map((item) => `[${item.severity}] ${item.file}: ${item.message} Suggested fix: ${item.suggestion}`).join('\n');
+    const prompt = `Act as the Hoziana Build Error Fixing Agent. Review the entire current project and address these build preflight findings. Preserve the existing architecture and working behavior. Return complete fixedFiles only for confident, minimal fixes. Do not claim you executed a build or tests.\nDiagnostics:\n${summary || terminalResult.output.join('\n')}`;
+    void runAiDebug(prompt);
   };
   const applyDebugFixes = () => {
     if (!debugReport?.fixedFiles?.length) return;
@@ -534,6 +573,33 @@ export default function SiteEditorClient({
               <input value={debugPrompt} onChange={(event) => setDebugPrompt(event.target.value)} placeholder="Describe a bug or ask for a full project audit…" className="min-w-[140px] flex-1 rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-[10px] dark:border-[#3A3A3A] dark:bg-[#171717]" />
               <button type="button" onClick={() => void runAiDebug()} disabled={debugging || !debugPrompt.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#8a4b16] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{debugging ? <Loader2 className="h-3 w-3 animate-spin" /> : <Bug className="h-3 w-3" />}{debugging ? 'Checking…' : 'AI Debug'}</button>
             </div>
+            <section className="space-y-2 border-t border-[#e2e9e3] pt-2 dark:border-[#343b35]" aria-label="Project terminal and build tools">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3c566b] dark:text-[#a8c5df]"><Terminal className="h-3.5 w-3.5" /> Developer Terminal</span>
+                <div className="flex items-center gap-1.5">
+                  <Link href={previewPath} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[#DCE6DF] bg-white px-2 py-1 text-[9px] font-semibold text-[#176b3a] dark:border-[#3A3A3A] dark:bg-[#191919]"><Play className="h-3 w-3" /> Preview server</Link>
+                  <button type="button" disabled={terminalRunning} onClick={() => void runTerminalCommand('deps')} className="inline-flex items-center gap-1 rounded-md border border-[#DCE6DF] bg-white px-2 py-1 text-[9px] font-semibold text-[#536257] disabled:opacity-50 dark:border-[#3A3A3A] dark:bg-[#191919]"><PackageSearch className="h-3 w-3" /> Dependencies</button>
+                  <button type="button" disabled={terminalRunning} onClick={() => void runTerminalCommand('build')} className="inline-flex items-center gap-1 rounded-md bg-[#176b3a] px-2 py-1 text-[9px] font-bold text-white disabled:opacity-50"><Wrench className="h-3 w-3" /> Build check</button>
+                </div>
+              </div>
+              <form onSubmit={(event) => { event.preventDefault(); void runTerminalCommand(); }} className="flex gap-1.5">
+                <span className="flex items-center rounded-lg bg-[#17221b] px-2 font-mono text-[10px] text-[#8be0a8]">$</span>
+                <input value={terminalCommand} onChange={(event) => setTerminalCommand(event.target.value)} aria-label="Project command" placeholder="help, ls, tree, cat, deps, check, build, preview" className="min-w-0 flex-1 rounded-lg border border-[#DCE6DF] bg-white px-2.5 py-2 font-mono text-[10px] dark:border-[#3A3A3A] dark:bg-[#171717]" />
+                <button type="submit" disabled={terminalRunning || !terminalCommand.trim()} className="rounded-lg bg-[#17221b] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{terminalRunning ? 'Running…' : 'Run'}</button>
+              </form>
+              <div className="flex flex-wrap gap-1">
+                {['help','ls','tree','deps','check','build','preview'].map((command) => <button key={command} type="button" disabled={terminalRunning} onClick={() => { setTerminalCommand(command); void runTerminalCommand(command); }} className="rounded-md border border-[#E5E5E5] bg-white px-2 py-1 font-mono text-[9px] text-[#59665d] hover:border-[#16A34A] disabled:opacity-50 dark:border-[#3A3A3A] dark:bg-[#191919] dark:text-[#c5d1c8]">{command}</button>)}
+              </div>
+              {terminalResult && <div className="max-h-44 space-y-2 overflow-y-auto rounded-lg border border-[#26372c] bg-[#101914] p-3 font-mono text-[9px] text-[#d5e5d9]">
+                <div className="flex items-center justify-between gap-2 text-[#8be0a8]"><span>{terminalResult.command} · exit {terminalResult.exitCode}</span><span>{terminalResult.diagnostics.filter((item) => item.severity === 'error').length} errors / {terminalResult.diagnostics.filter((item) => item.severity === 'warning').length} warnings</span></div>
+                {terminalResult.output.map((line, index) => <p key={index} className="whitespace-pre-wrap break-words">{line}</p>)}
+                {terminalResult.diagnostics.length > 0 && <div className="border-t border-[#304337] pt-2">
+                  {terminalResult.diagnostics.map((item, index) => <div key={index} className="mb-2"><p className={item.severity === 'error' ? 'text-[#ff9b9b]' : 'text-[#f3d28d]'}>[{item.severity.toUpperCase()}] {item.file} · {item.code}</p><p>{item.message}</p><p className="text-[#9bb6a3]">Fix: {item.suggestion}</p></div>)}
+                </div>}
+                <p className="border-t border-[#304337] pt-2 text-[#93a99a]">Safe workspace runner · static diagnostics only · no arbitrary shell execution.</p>
+                {terminalResult.diagnostics.some((item) => item.severity === 'error' || item.severity === 'warning') && <button type="button" onClick={askAiToFixBuildErrors} disabled={debugging} className="inline-flex items-center gap-1.5 rounded-md bg-[#277b4a] px-2.5 py-1.5 font-sans text-[9px] font-bold text-white disabled:opacity-50"><Wrench className="h-3 w-3" /> {debugging ? 'AI reviewing…' : 'Ask AI to fix errors'}</button>}
+              </div>}
+            </section>
             {debugReport && <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-[#eadcc9] bg-[#fffaf2] p-3 text-[#5d4936] dark:border-[#58452e] dark:bg-[#2a241b] dark:text-[#ead6bd]">
               <div className="flex items-start justify-between gap-2"><strong className="text-[11px]">{debugReport.summary}</strong><span className="shrink-0 text-[9px] font-bold uppercase">{debugReport.severity}</span></div>
               {debugReport.findings.map((finding, index) => <div key={index} className="border-t border-[#eadcc9] pt-2 text-[10px] leading-4 dark:border-[#58452e]"><strong>{finding.title}</strong><span className="ml-2 text-[9px] opacity-70">{finding.file}{finding.line ? `:${finding.line}` : ''}</span><p className="mt-1">{finding.explanation}</p><p className="mt-1 opacity-80">Fix: {finding.fix}</p></div>)}
