@@ -597,9 +597,12 @@ export async function POST(req: NextRequest) {
         const requestedProviderAccepted = Boolean(
           requestedProvider && isProviderConfigured(requestedProvider)
         );
-        if (requestedProviderAccepted && requestedProvider) {
+        const imageGenerationRequest = /\\b(generate|create|make|draw|design)\\b.{0,60}\\b(image|picture|photo|illustration|artwork)\\b|\\b(image|picture|photo)\\s+generation\\b/i.test(latestUserMsg);
+        if (imageGenerationRequest && availability.geminiConfigured) {
+          primaryProvider = 'gemini';
+        } else if (requestedProviderAccepted && requestedProvider && requestedProvider !== 'gemini') {
           primaryProvider = requestedProvider;
-        } else if (legacyPrimaryProvider !== 'none' && isProviderConfigured(legacyPrimaryProvider)) {
+        } else if (legacyPrimaryProvider !== 'none' && legacyPrimaryProvider !== 'gemini' && isProviderConfigured(legacyPrimaryProvider)) {
           primaryProvider = legacyPrimaryProvider;
         } else {
           primaryProvider = configuredProviders[0] ?? null;
@@ -616,7 +619,7 @@ export async function POST(req: NextRequest) {
         const providerBody: ChatRequestBody = {
           ...body,
           providerId: primaryProvider,
-          providerModel: requestedProviderAccepted ? body.providerModel : undefined,
+          providerModel: requestedProviderAccepted && requestedProvider !== 'gemini' ? body.providerModel : undefined,
         };
 
         const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
