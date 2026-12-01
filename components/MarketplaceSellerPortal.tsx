@@ -165,7 +165,7 @@ export default function MarketplaceSellerPortal() {
                   <div><label className={labelClass}>Nimero y’icyangombwa</label><input className={fieldClass} value={credential.number} onChange={(e) => setCredential({ ...credential, number: e.target.value })} /></div>
                   <div><label className={labelClass}>Inyandiko (PDF, JPG, PNG cyangwa WEBP)</label><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" className={fieldClass} disabled={credentialUploading} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadCredentialFile(file); }} />{credentialUploading && <p className="mt-1 text-xs text-[#737373]">Inyandiko irabikwa...</p>}</div>
                 </div>
-                <button disabled={credentialBusy} className="rounded-xl bg-[#123B2A] px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{credentialBusy ? 'Birimo koherezwa...' : 'Ohereza icyangombwa'}</button>
+                <button disabled={credentialBusy || credentialUploading || !credential.documentUrl} className="rounded-xl bg-[#123B2A] px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{credentialBusy ? 'Birimo koherezwa...' : 'Ohereza icyangombwa'}</button>
               </form>
             )}
             <section className="rounded-2xl border border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#212121] p-5 sm:p-6 space-y-4">
