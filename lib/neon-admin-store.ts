@@ -225,15 +225,20 @@ export async function neonRecordAccessRequest(input: {email:string;taskSummary?:
   return {ok:true as const,request:{id:r.id,email:r.email,taskSummary:r.task_summary,status:'pending' as const,createdAt:Number(r.created_at)}};
 }
 
-export async function neonAuthenticateSubscriber(input: { userId: string; password: string }) {
+export async function neonAuthenticateSubscriber(input: { userId: string; password: string; googleEmail: string }) {
   const sql = getSql();
   await ensureSchema(sql);
   const userId = (input.userId || '').trim();
   const password = input.password || '';
+  const googleEmail = (input.googleEmail || '').trim().toLowerCase();
+  if (!googleEmail) return { ok: false as const, error: 'Sign in with Google before entering your User ID and password.' };
   if (!userId || !password) return { ok: false as const, error: 'User ID and password are required.' };
   const rows = await sql.query('SELECT * FROM subscribers WHERE LOWER(user_id)=LOWER($1)', [userId]) as Array<SubscriberRow & {password_hash:string}>;
   const row = rows[0];
-  if (!row || !verifyPasswordHash(password, row.password_hash)) {
+  if (!row || String(row.email).trim().toLowerCase() !== googleEmail) {
+    return { ok: false as const, error: 'The Google account email does not match the email registered for this User ID. Sign in with the correct Google account.' };
+  }
+  if (!verifyPasswordHash(password, row.password_hash)) {
     return { ok: false as const, error: 'Invalid User ID or password.' };
   }
   if (row.status !== 'active') {
