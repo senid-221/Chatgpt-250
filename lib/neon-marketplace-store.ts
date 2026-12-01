@@ -68,7 +68,7 @@ export async function searchMarketplace(query: string, filters?: {district?:stri
   const kind=['product','service'].includes(filters?.kind||'')?filters?.kind:null;
   const limit=Math.min(20,Math.max(1,filters?.limit||8));
   const terms=q.split(/\\s+/).filter(Boolean).slice(0,8);
-  const pattern=terms.length?terms.map(t=>`% ${t.replace(/[%_]/g,'') } %`):[];
+  const tsQuery=terms.map(t=>t.replace(/[^\\p{L}\\p{N}_]/gu,'')).filter(Boolean).map(t=>t+':*').join(' | ');
   const rows=await sql.query(`
     SELECT l.listing_id,l.listing_kind,l.title,l.description,l.price_frw,l.price_unit,l.stock_status,
       p.profile_id,p.display_name,p.business_name,p.whatsapp,p.phone,p.district,p.sector,p.province,p.profile_photo_url,
@@ -81,10 +81,10 @@ export async function searchMarketplace(query: string, filters?: {district?:stri
       AND ($1='' OR l.category_id=$1)
       AND ($2='' OR LOWER(p.district)=LOWER($2))
       AND ($3::text IS NULL OR l.listing_kind=$3)
-      AND ($4='' OR to_tsvector('simple',l.title||' '||l.description||' '||p.display_name||' '||p.business_name||' '||c.name_rw) @@ plainto_tsquery('simple',$4))
+      AND ($4='' OR to_tsvector('simple',l.title||' '||l.description||' '||p.display_name||' '||p.business_name||' '||c.name_rw) @@ to_tsquery('simple',$4))
     ORDER BY l.published_at DESC NULLS LAST,l.updated_at DESC
     LIMIT $5`,
-    [category,district,kind,q,limit]) as Array<Record<string,unknown>>;
+    [category,district,kind,tsQuery,limit]) as Array<Record<string,unknown>>;
   return rows.map(r=>({
     listingId:r.listing_id,kind:r.listing_kind,title:r.title,description:r.description,
     priceFrw:r.price_frw==null?null:Number(r.price_frw),priceUnit:r.price_unit,availability:r.stock_status,
@@ -99,13 +99,20 @@ export async function getMarketplaceCategories() {
 }
 export async function listMarketplacePending() {
   const sql=db();
-  const [profiles,listings]=await Promise.all([
+  const [profiles,listings,credentials]=await Promise.all([
     sql.query("SELECT profile_id,category_id,display_name,business_name,email,phone,whatsapp,district,sector,profile_photo_url,verification_status,created_at FROM marketplace_profiles WHERE status='pending' ORDER BY created_at ASC LIMIT 200"),
-    sql.query("SELECT l.listing_id,l.profile_id,l.category_id,l.listing_kind,l.title,l.description,l.price_frw,l.created_at,p.display_name,p.email FROM marketplace_listings l JOIN marketplace_profiles p ON p.profile_id=l.profile_id WHERE l.status='pending' ORDER BY l.created_at ASC LIMIT 300")
+    sql.query("SELECT l.listing_id,l.profile_id,l.category_id,l.listing_kind,l.title,l.description,l.price_frw,l.created_at,p.display_name,p.email FROM marketplace_listings l JOIN marketplace_profiles p ON p.profile_id=l.profile_id WHERE l.status='pending' ORDER BY l.created_at ASC LIMIT 300"),
+    sql.query("SELECT credential_id,profile_id,credential_type,issuer,credential_number,document_url,created_at FROM marketplace_credentials WHERE status='pending' ORDER BY created_at ASC LIMIT 200")
   ]);
-  return {profiles,listings};
+  return {profiles,listings,credentials};
 }
 export async function moderateMarketplace(input:{type:'profile'|'listing';id:string;action:'approve'|'reject'|'suspend';adminId?:string}) {
+  if(input.type==='profile' && input.action==='approve') {
+    const required=await db().query("SELECT c.requires_credential_review, EXISTS(SELECT 1 FROM marketplace_credentials mc WHERE mc.profile_id=p.profile_id AND mc.status='verified') AS has_verified FROM marketplace_profiles p JOIN marketplace_categories c ON c.category_id=p.category_id WHERE p.profile_id=$1",[input.id]) as Array<{requires_credential_review:boolean;has_verified:boolean}>;
+    if(!required[0]) return {ok:false as const,error:'Umwirondoro ntiwabonetse.'};
+    if(required[0].requires_credential_review && !required[0].has_verified) return {ok:false as const,error:'Iki cyiciro gisaba ibyangombwa byemejwe mbere yo kwemeza umwirondoro.'};
+  }
+
   const sql=db(),now=Date.now();
   if(input.type==='profile') {
     const status=input.action==='approve'?'approved':input.action==='reject'?'rejected':'suspended';
@@ -119,4 +126,21 @@ export async function moderateMarketplace(input:{type:'profile'|'listing';id:str
   if(!rows[0]) return {ok:false as const,error:'Igicuruzwa cyangwa serivisi ntibibonetse.'};
   await sql.query('INSERT INTO marketplace_audit_log (audit_id,actor_user_id,action,entity_type,entity_id,created_at) VALUES ($1,$2,$3,$4,$5,$6)',[randomUUID(),input.adminId||'admin',input.action,'listing',input.id,now]);
   return {ok:true as const,status:rows[0].status};
+}
+
+export async function submitMarketplaceCredential(input:{profileId:string;type:string;issuer?:string;number?:string;documentUrl:string},email:string) {
+ const sql=db(),profileId=clean(input.profileId,64),type=clean(input.type,100),url=clean(input.documentUrl,1000);
+ if(!profileId||!type||!/^https:\/\//i.test(url))return {ok:false as const,error:'Tanga ubwoko bw’icyangombwa n’ifoto cyangwa inyandiko ibitswe neza.'};
+ const owned=await sql.query('SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND LOWER(email)=LOWER($2)',[profileId,email]) as Array<{profile_id:string}>;
+ if(!owned[0])return {ok:false as const,error:'Uyu mwirondoro si uwawe.'};
+ const id=randomUUID();
+ await sql.query("INSERT INTO marketplace_credentials (credential_id,profile_id,credential_type,issuer,credential_number,document_url,status,created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)",[id,profileId,type,clean(input.issuer,120),clean(input.number,120),url,Date.now()]);
+ return {ok:true as const,credentialId:id,status:'pending' as const};
+}
+export async function moderateMarketplaceCredential(input:{id:string;action:'approve'|'reject';adminId?:string}) {
+ const sql=db(),status=input.action==='approve'?'verified':'rejected',now=Date.now();
+ const rows=await sql.query('UPDATE marketplace_credentials SET status=$1,reviewed_by=$2,reviewed_at=$3 WHERE credential_id=$4 RETURNING credential_id,profile_id,status',[status,input.adminId||'admin',now,input.id]) as Array<{credential_id:string;profile_id:string;status:string}>;
+ if(!rows[0])return {ok:false as const,error:'Icyangombwa nticyabonetse.'};
+ await sql.query('INSERT INTO marketplace_audit_log (audit_id,actor_user_id,action,entity_type,entity_id,created_at) VALUES ($1,$2,$3,$4,$5,$6)',[randomUUID(),input.adminId||'admin',input.action,'credential',input.id,now]);
+ return {ok:true as const,status:rows[0].status};
 }
