@@ -115,9 +115,9 @@ export async function createMarketplaceListing(input: {
   }
   return {ok:true as const,listingId:id,status:'pending' as const};
 }
-export async function searchMarketplace(query: string, filters?: {district?:string;categoryId?:string;kind?:string;limit?:number}) {
+export async function searchMarketplace(query: string, filters?: {district?:string;sector?:string;cell?:string;village?:string;categoryId?:string;kind?:string;limit?:number}) {
   const sql=db();
-  const q=clean(query,180), district=clean(filters?.district,100), category=clean(filters?.categoryId,80);
+  const q=clean(query,180), district=clean(filters?.district,100), sector=clean(filters?.sector,100), cell=clean(filters?.cell,100), village=clean(filters?.village,100), category=clean(filters?.categoryId,80);
   const kind=['product','service'].includes(filters?.kind||'')?filters?.kind:null;
   const limit=Math.min(20,Math.max(1,filters?.limit||8));
   const stopWords = new Set(['i','am','a','the','is','are','for','of','in','on','to','near','me','please','find','where','available','ndashaka','shaka','muri','he','hari','ese','nshaka','ni','kuri']);
@@ -136,9 +136,12 @@ export async function searchMarketplace(query: string, filters?: {district?:stri
       AND ($2='' OR LOWER(p.district)=LOWER($2))
       AND ($3::text IS NULL OR l.listing_kind=$3)
       AND ($4='' OR to_tsvector('simple',l.title||' '||l.description||' '||p.display_name||' '||p.business_name||' '||c.name_rw) @@ to_tsquery('simple',$4))
+      AND ($6='' OR LOWER(p.sector)=LOWER($6))
+      AND ($7='' OR LOWER(p.cell)=LOWER($7))
+      AND ($8='' OR LOWER(p.village)=LOWER($8))
     ORDER BY l.published_at DESC NULLS LAST,l.updated_at DESC
     LIMIT $5`,
-    [category,district,kind,tsQuery,limit]) as Array<Record<string,unknown>>;
+    [category,district,kind,tsQuery,limit,sector,cell,village]) as Array<Record<string,unknown>>;
   return rows.map(r=>({
     listingId:r.listing_id,kind:r.listing_kind,title:r.title,description:r.description,
     priceFrw:r.price_frw==null?null:Number(r.price_frw),priceUnit:r.price_unit,availability:r.stock_status,
