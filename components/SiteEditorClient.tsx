@@ -266,7 +266,10 @@ export default function SiteEditorClient({
       };
       upsertCore(/\.html?$/i, 'index.html', data.site.html);
       upsertCore(/\.css$/i, 'styles.css', data.site.css);
-      upsertCore(/(^|\/)script\.js$/i, 'script.js', data.site.js);
+      const scriptPath = updatedFiles.find((file) => /(^|\/)script\.js$/i.test(file.path))?.path || updatedFiles.find((file) => /\.js$/i.test(file.path))?.path || 'script.js';
+      const scriptIndex = updatedFiles.findIndex((file) => file.path === scriptPath);
+      if (scriptIndex >= 0) updatedFiles[scriptIndex] = { ...updatedFiles[scriptIndex], content: data.site.js };
+      else updatedFiles.push({ path: scriptPath, content: data.site.js });
       syncCoreFiles(updatedFiles);
       setAiPrompt('');
       setSaveNotice(data.summary || 'Updated with AI');
