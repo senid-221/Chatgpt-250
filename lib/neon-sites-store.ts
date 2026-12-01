@@ -1,0 +1,308 @@
+import { neon } from '@neondatabase/serverless';
+import { randomBytes } from 'node:crypto';
+import type { GeneratedSite, GeneratedSiteSummary } from '@/lib/types';
+
+const MAX_HTML_CHARS = 250_000;
+const MAX_CSS_CHARS = 100_000;
+const MAX_JS_CHARS = 100_000;
+
+type Sql = ReturnType<typeof neon>;
+
+interface GeneratedSiteRow {
+  site_id: string;
+  owner_user_id: string;
+  title: string;
+  description: string;
+  html: string;
+  css: string;
+  js: string;
+  created_at: number | string;
+  updated_at: number | string;
+}
+
+declare global {
+  var __hozianaNeonSitesSchemaReady: Promise<void> | undefined;
+}
+
+function getSql(): Sql {
+  const url = (process.env.DATABASE_URL || '').trim();
+  if (!url) throw new Error('DATABASE_URL is not configured on the server.');
+  return neon(url);
+}
+
+async function ensureSchema(sql: Sql): Promise<void> {
+  if (!globalThis.__hozianaNeonSitesSchemaReady) {
+    globalThis.__hozianaNeonSitesSchemaReady = (async () => {
+      await sql.query(`CREATE TABLE IF NOT EXISTS generated_sites (
+        site_id TEXT PRIMARY KEY,
+        owner_user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        html TEXT NOT NULL,
+        css TEXT NOT NULL DEFAULT '',
+        js TEXT NOT NULL DEFAULT '',
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL
+      )`);
+      await sql.query('CREATE INDEX IF NOT EXISTS idx_generated_sites_owner ON generated_sites (owner_user_id, updated_at DESC)');
+    })().catch((error) => {
+      globalThis.__hozianaNeonSitesSchemaReady = undefined;
+      throw error;
+    });
+  }
+  await globalThis.__hozianaNeonSitesSchemaReady;
+}
+
+export function isValidSiteId(siteId: unknown): siteId is string {
+  return typeof siteId === 'string' && /^[a-z0-9][a-z0-9-]{3,47}$/.test(siteId);
+}
+
+export function generateSiteId(title?: string): string {
+  const slug = (title || 'site')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 18);
+  return `${slug || 'site'}-${randomBytes(3).toString('hex')}`;
+}
+
+export function buildSitePaths(siteId: string): { previewPath: string; editorPath: string } {
+  const safeId = encodeURIComponent(siteId);
+  return { previewPath: `/sites/${safeId}/preview`, editorPath: `/sites/${safeId}/editor` };
+}
+
+export function resolveRequestOrigin(
+  headers?: Pick<Headers, 'get'> | null,
+  fallbackUrl?: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const forwardedHost = headers?.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || headers?.get('host')?.split(',')[0]?.trim();
+  if (host && /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(host)) {
+    const protoHeader = headers?.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
+    const proto = protoHeader === 'http' || protoHeader === 'https' ? protoHeader : isLocal ? 'http' : 'https';
+    return `${proto}://${host}`;
+  }
+  const envAppUrl = (env.APP_URL || '').trim();
+  if (envAppUrl && envAppUrl !== 'MY_APP_URL') {
+    try {
+      const parsed = new URL(envAppUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin;
+    } catch {
+      // Ignore an invalid APP_URL.
+    }
+  }
+  if (fallbackUrl) {
+    try {
+      const parsed = new URL(fallbackUrl);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin;
+    } catch {
+      // Ignore an invalid fallback URL.
+    }
+  }
+  return '';
+}
+
+function rowToGeneratedSite(row: GeneratedSiteRow, origin = ''): GeneratedSite {
+  const { previewPath, editorPath } = buildSitePaths(row.site_id);
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+  return {
+    siteId: row.site_id,
+    ownerUserId: row.owner_user_id,
+    title: row.title,
+    description: row.description,
+    html: row.html,
+    css: row.css,
+    js: row.js,
+    previewPath,
+    editorPath,
+    ...(normalizedOrigin ? {
+      previewUrl: `${normalizedOrigin}${previewPath}`,
+      editorUrl: `${normalizedOrigin}${editorPath}`,
+    } : {}),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
+export function toNeonSiteSummary(site: GeneratedSite): GeneratedSiteSummary {
+  return {
+    siteId: site.siteId,
+    title: site.title,
+    description: site.description,
+    previewPath: site.previewPath,
+    editorPath: site.editorPath,
+    ...(site.previewUrl ? { previewUrl: site.previewUrl } : {}),
+    ...(site.editorUrl ? { editorUrl: site.editorUrl } : {}),
+    updatedAt: site.updatedAt,
+  };
+}
+
+export async function neonCreateGeneratedSite(input: {
+  ownerUserId: string;
+  title: string;
+  description?: string;
+  html: string;
+  css?: string;
+  js?: string;
+  origin?: string;
+}): Promise<{ ok: true; site: GeneratedSite } | { ok: false; error: string }> {
+  const ownerUserId = (input.ownerUserId || '').trim();
+  if (!ownerUserId) return { ok: false, error: 'Authenticated subscriber User ID is required.' };
+
+  const title = (input.title || '').trim().slice(0, 120) || 'Untitled Website';
+  const description = (input.description || '').trim().slice(0, 400);
+  const html = typeof input.html === 'string' ? input.html : '';
+  const css = typeof input.css === 'string' ? input.css : '';
+  const js = typeof input.js === 'string' ? input.js : '';
+  if (!html.trim()) return { ok: false, error: 'Website HTML content cannot be empty.' };
+  if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) {
+    return { ok: false, error: 'Generated website files exceed maximum allowed size.' };
+  }
+
+  const sql = getSql();
+  await ensureSchema(sql);
+  const now = Date.now();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const siteId = generateSiteId(title);
+    const rows = await sql.query(
+      `INSERT INTO generated_sites
+       (site_id, owner_user_id, title, description, html, css, js, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)
+       ON CONFLICT (site_id) DO NOTHING
+       RETURNING site_id,owner_user_id,title,description,html,css,js,created_at,updated_at`,
+      [siteId, ownerUserId, title, description, html, css, js, now]
+    ) as GeneratedSiteRow[];
+    if (rows[0]) return { ok: true, site: rowToGeneratedSite(rows[0], input.origin || '') };
+  }
+  throw new Error('Unable to allocate a unique website ID. Please try again.');
+}
+
+export async function neonGetGeneratedSite(
+  siteId: string,
+  options?: { origin?: string }
+): Promise<GeneratedSite | null> {
+  if (!isValidSiteId(siteId)) return null;
+  const sql = getSql();
+  await ensureSchema(sql);
+  const rows = await sql.query(
+    'SELECT site_id,owner_user_id,title,description,html,css,js,created_at,updated_at FROM generated_sites WHERE site_id=$1',
+    [siteId]
+  ) as GeneratedSiteRow[];
+  return rows[0] ? rowToGeneratedSite(rows[0], options?.origin || '') : null;
+}
+
+export async function neonListGeneratedSitesByOwner(
+  ownerUserId: string,
+  options?: { origin?: string }
+): Promise<GeneratedSite[]> {
+  const sql = getSql();
+  await ensureSchema(sql);
+  const rows = await sql.query(
+    'SELECT site_id,owner_user_id,title,description,html,css,js,created_at,updated_at FROM generated_sites WHERE owner_user_id=$1 ORDER BY updated_at DESC LIMIT 50',
+    [ownerUserId]
+  ) as GeneratedSiteRow[];
+  return rows.map((row) => rowToGeneratedSite(row, options?.origin || ''));
+}
+
+export async function neonUpdateGeneratedSite(input: {
+  siteId: string;
+  ownerUserId: string;
+  title?: string;
+  description?: string;
+  html?: string;
+  css?: string;
+  js?: string;
+  origin?: string;
+}): Promise<{ ok: true; site: GeneratedSite } | { ok: false; code: 400 | 403 | 404; error: string }> {
+  if (!isValidSiteId(input.siteId)) return { ok: false, code: 400, error: 'Invalid site ID.' };
+  const sql = getSql();
+  await ensureSchema(sql);
+  const rows = await sql.query(
+    'SELECT site_id,owner_user_id,title,description,html,css,js,created_at,updated_at FROM generated_sites WHERE site_id=$1',
+    [input.siteId]
+  ) as GeneratedSiteRow[];
+  const existing = rows[0];
+  if (!existing) return { ok: false, code: 404, error: 'Website not found.' };
+  if (existing.owner_user_id !== input.ownerUserId) {
+    return { ok: false, code: 403, error: 'You do not have permission to edit this website.' };
+  }
+
+  const title = input.title !== undefined ? input.title.trim().slice(0, 120) || existing.title : existing.title;
+  const description = input.description !== undefined ? input.description.trim().slice(0, 400) : existing.description;
+  const html = input.html !== undefined ? input.html : existing.html;
+  const css = input.css !== undefined ? input.css : existing.css;
+  const js = input.js !== undefined ? input.js : existing.js;
+  if (!html.trim()) return { ok: false, code: 400, error: 'HTML content cannot be empty.' };
+  if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) {
+    return { ok: false, code: 400, error: 'Website files exceed maximum allowed size.' };
+  }
+
+  const updated = await sql.query(
+    `UPDATE generated_sites
+     SET title=$1, description=$2, html=$3, css=$4, js=$5, updated_at=$6
+     WHERE site_id=$7 AND owner_user_id=$8
+     RETURNING site_id,owner_user_id,title,description,html,css,js,created_at,updated_at`,
+    [title, description, html, css, js, Date.now(), input.siteId, input.ownerUserId]
+  ) as GeneratedSiteRow[];
+  if (!updated[0]) return { ok: false, code: 403, error: 'You do not have permission to edit this website.' };
+  return { ok: true, site: rowToGeneratedSite(updated[0], input.origin || '') };
+}
+
+export async function neonDeleteGeneratedSite(
+  siteId: string,
+  ownerUserId: string
+): Promise<{ ok: true } | { ok: false; code: 400 | 403 | 404; error: string }> {
+  if (!isValidSiteId(siteId)) return { ok: false, code: 400, error: 'Invalid site ID.' };
+  const sql = getSql();
+  await ensureSchema(sql);
+  const deleted = await sql.query(
+    'DELETE FROM generated_sites WHERE site_id=$1 AND owner_user_id=$2 RETURNING site_id',
+    [siteId, ownerUserId]
+  ) as Array<{ site_id: string }>;
+  if (deleted[0]) return { ok: true };
+  const rows = await sql.query('SELECT owner_user_id FROM generated_sites WHERE site_id=$1', [siteId]) as Array<{ owner_user_id: string }>;
+  if (!rows[0]) return { ok: false, code: 404, error: 'Website not found.' };
+  return { ok: false, code: 403, error: 'You do not have permission to delete this website.' };
+}
+
+function escapeHtmlText(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export function assemblePreviewDocument(site: {
+  title: string;
+  html: string;
+  css?: string;
+  js?: string;
+}): string {
+  const rawHtml = (site.html || '').trim();
+  const css = (site.css || '').trim();
+  const js = (site.js || '').trim();
+  const styleBlock = css ? `<style>\n${css}\n</style>` : '';
+  const scriptBlock = js ? `<script>\n${js}\n</script>` : '';
+  if (/<html[\s>]/i.test(rawHtml)) {
+    let doc = rawHtml;
+    if (styleBlock) {
+      doc = /<\/head>/i.test(doc) ? doc.replace(/<\/head>/i, `${styleBlock}\n</head>`) : `${styleBlock}\n${doc}`;
+    }
+    if (scriptBlock) {
+      doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, `${scriptBlock}\n</body>`) : `${doc}\n${scriptBlock}`;
+    }
+    return doc;
+  }
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtmlText(site.title || 'Preview')}</title>
+  ${styleBlock}
+</head>
+<body>
+${rawHtml}
+${scriptBlock}
+</body>
+</html>`;
+}
