@@ -201,6 +201,7 @@ export default function ChatWorkspace() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 
   const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
+  const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -249,7 +250,6 @@ export default function ChatWorkspace() {
     token: string;
     user: AuthenticatedSubscriber;
   } | null>(null);
-  const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
   const [pendingUnlockNodeId, setPendingUnlockNodeId] = useState<string | null>(null);
 
   // Hydrate from localStorage asynchronously once on mount
