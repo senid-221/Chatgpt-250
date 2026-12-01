@@ -1291,6 +1291,15 @@ export default function ChatWorkspace() {
           setConversations([]);
           setActiveConversationId(null);
         }}
+        selectedModel={effectiveModelId}
+        onSelectModel={handleSelectModel}
+        providerOptions={providerCatalog}
+        selectedProvider={selectedProvider}
+        selectedProviderModel={selectedProviderModel}
+        onSelectProvider={(providerId, modelId) => {
+          setSelectedProvider(providerId);
+          setSelectedProviderModel(modelId);
+        }}
       />
 
       <SubscriberAuthModal
