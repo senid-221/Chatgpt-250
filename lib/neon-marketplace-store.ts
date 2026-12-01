@@ -14,6 +14,9 @@ async function resolveActiveUserId(email: string): Promise<string | null> {
   const normalized = clean(email, 200).toLowerCase();
   if (!normalized) return null;
   const sql = db();
+  // A Marketplace profile may belong to a paid subscriber whose account has
+  // not been provisioned in public.users. Keep the UUID link when available,
+  // but do not make that unrelated users-table row a prerequisite for access.
   const rows = await sql.query(
     "SELECT id::text AS id FROM users WHERE LOWER(email)=LOWER($1) AND status='active' LIMIT 1",
     [normalized]
@@ -31,7 +34,8 @@ export type MarketplaceProfileInput = {
 export async function createMarketplaceProfile(input: MarketplaceProfileInput, email: string) {
   const sql = db();
   const accountUserId = await resolveActiveUserId(email);
-  if (!accountUserId) return { ok: false as const, error: 'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.' };
+  // account_user_id is nullable in the existing Marketplace schema. Store the
+  // verified email as the stable ownership key when no public.users row exists.
   const categoryId = clean(input.categoryId, 80);
   const displayName = clean(input.displayName, 120);
   const phone = safePhone(input.phone), whatsapp = safePhone(input.whatsapp);
@@ -58,12 +62,16 @@ export async function createMarketplaceListing(input: {
 }, email:string) {
   const sql=db();
   const accountUserId=await resolveActiveUserId(email);
-  if(!accountUserId)return {ok:false as const,error:'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.'};
+  // Paid subscribers can use Marketplace even when no matching public.users
+  // record exists; their verified session email remains the ownership key.
   const profileId=clean(input.profileId,64), categoryId=clean(input.categoryId,80);
   const title=clean(input.title,160), description=clean(input.description,3000);
   if(!profileId||!categoryId||!title||!['product','service'].includes(input.kind)) return {ok:false as const,error:'Amakuru y’urutonde ntabwo yuzuye.'};
   if(input.priceFrw!=null&&(!Number.isFinite(input.priceFrw)||input.priceFrw<0||input.priceFrw>1_000_000_000)) return {ok:false as const,error:'Igiciro ntabwo cyemewe.'};
-  const profiles=await sql.query("SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND account_user_id=$2::uuid AND status IN ('pending','approved')",[profileId,accountUserId]) as Array<{profile_id:string}>;
+  const profiles=await sql.query(
+    "SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND (account_user_id=$2::uuid OR (account_user_id IS NULL AND LOWER(email)=LOWER($3))) AND status IN ('pending','approved')",
+    [profileId,accountUserId,email.trim().toLowerCase()]
+  ) as Array<{profile_id:string}>;
   if(!profiles[0]) return {ok:false as const,error:'Ntabwo wemerewe guhindura uyu mwirondoro.'};
   const cats=await sql.query('SELECT category_id,listing_kind FROM marketplace_categories WHERE category_id=$1 AND active=true',[categoryId]) as Array<{category_id:string;listing_kind:string}>;
   if(!cats[0]) return {ok:false as const,error:'Icyiciro ntikiboneka.'};
@@ -155,8 +163,10 @@ export async function submitMarketplaceCredential(input:{profileId:string;type:s
  try{parsedUrl=new URL(url);}catch{}
  if(!profileId||!type||!cloud||!parsedUrl||parsedUrl.protocol!=='https:'||parsedUrl.hostname!=='res.cloudinary.com'||!parsedUrl.pathname.startsWith('/'+cloud+'/'))return {ok:false as const,error:'Icyangombwa kigomba kuba kibitswe kuri Hoziana Cloudinary upload.'};
  const accountUserId=await resolveActiveUserId(email);
- if(!accountUserId)return {ok:false as const,error:'Konti yawe ntiraremezwa cyangwa ntiyabonetse. Hamagara admin.'};
- const owned=await sql.query("SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND account_user_id=$2::uuid AND status IN ('pending','approved')",[profileId,accountUserId]) as Array<{profile_id:string}>;
+ const owned=await sql.query(
+  "SELECT profile_id FROM marketplace_profiles WHERE profile_id=$1 AND (account_user_id=$2::uuid OR (account_user_id IS NULL AND LOWER(email)=LOWER($3))) AND status IN ('pending','approved')",
+  [profileId,accountUserId,email.trim().toLowerCase()]
+ ) as Array<{profile_id:string}>;
  if(!owned[0])return {ok:false as const,error:'Uyu mwirondoro si uwawe.'};
  const id=randomUUID();
  await sql.query("INSERT INTO marketplace_credentials (credential_id,profile_id,credential_type,issuer,credential_number,document_url,status,created_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)",[id,profileId,type,clean(input.issuer,120),clean(input.number,120),url,Date.now()]);
