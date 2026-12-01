@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMarketplaceIdentity } from '@/lib/marketplace-session';
 
 export const runtime = 'nodejs';
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 export async function POST(request: NextRequest) {
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   }
   const file = form.get('file');
   if (!(file instanceof File)) return NextResponse.json({ error: 'Hitamo inyandiko.' }, { status: 400 });
-  if (file.size <= 0 || file.size > MAX_BYTES) return NextResponse.json({ error: 'Inyandiko igomba kuba munsi ya 10MB.' }, { status: 413 });
+  if (file.size <= 0 || file.size > MAX_BYTES) return NextResponse.json({ error: 'Inyandiko igomba kuba munsi ya 4MB.' }, { status: 413 });
   if (!ALLOWED_TYPES.includes(file.type)) return NextResponse.json({ error: 'Tanga PDF, JPG, PNG cyangwa WEBP gusa.' }, { status: 415 });
 
   const timestamp = Math.floor(Date.now() / 1000);
