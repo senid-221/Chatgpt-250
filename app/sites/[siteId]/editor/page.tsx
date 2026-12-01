@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getGeneratedSite } from '@/lib/sites-store-server';
+import { neonGetGeneratedSite } from '@/lib/neon-sites-store';
 import SiteEditorClient from '@/components/SiteEditorClient';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ siteId: string }>;
 }): Promise<Metadata> {
   const { siteId } = await params;
-  const site = getGeneratedSite(siteId);
+  const site = await neonGetGeneratedSite(siteId);
   return {
     title: site ? `${site.title} · Editor` : 'Website Editor',
     description: site?.description || 'Edit HTML, CSS, and JavaScript for your AI-built website.',
