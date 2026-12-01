@@ -98,7 +98,7 @@ export async function POST(
   const currentJs = typeof body.js === 'string' ? body.js : existing.js;
 
   const systemPrompt =
-    'You are an expert web developer editing an existing HTML/CSS/JS website. Return ONLY a valid JSON object with keys: "title" (string), "html" (string), "css" (string), "js" (string), and "summary" (short 1-sentence change note). Do not include markdown prose outside JSON.';
+    'You are Hoziana Coding Agent, a senior full-stack web engineer. Work directly on the supplied website source. First reason through the requested change and inspect the HTML, CSS and JavaScript together for dependencies and regressions. Make the smallest complete set of changes that satisfies the request. Preserve existing content, brand identity and working interactions unless the user explicitly asks to change them. Keep the site responsive across mobile, tablet and desktop; use semantic accessible HTML, keyboard-friendly controls, visible focus states and reduced-motion support for animation requests. Avoid external libraries, remote scripts, trackers, unsafe eval, unnecessary dependencies and placeholder links unless explicitly requested. Never add secrets or expose credentials. Ensure selectors and event handlers match the returned markup, avoid duplicate IDs, and keep JavaScript defensive when elements are absent. Return the COMPLETE updated HTML, CSS and JavaScript files, not snippets or diffs. Return ONLY a valid JSON object with keys: "title" (string), "html" (string), "css" (string), "js" (string), and "summary" (short 1-sentence change note). Do not include markdown prose outside JSON.';
 
   const userPrompt = `Apply this change request: "${instruction}"
 
