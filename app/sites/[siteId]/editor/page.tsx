@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { neonGetGeneratedSite } from '@/lib/neon-sites-store';
 import SiteEditorClient from '@/components/SiteEditorClient';
 
@@ -25,6 +27,9 @@ export default async function SiteEditorPage({
 }) {
   const { siteId } = await params;
   const site = await neonGetGeneratedSite(siteId);
+  const cookieStore = await cookies();
+  const subscriber = await neonGetSubscriberFromSession(cookieStore.get('hoziana_subscriber_session')?.value);
+  const canViewHistory = Boolean(subscriber && site && subscriber.userId === site.ownerUserId);
 
   if (!site) {
     return (
@@ -53,6 +58,8 @@ export default async function SiteEditorPage({
       initialHtml={site.html}
       initialCss={site.css}
       initialJs={site.js}
+      initialFiles={site.files || []}
+      initialHistory={canViewHistory ? (site.history || []) : []}
       previewPath={site.previewPath}
       editorPath={site.editorPath}
     />

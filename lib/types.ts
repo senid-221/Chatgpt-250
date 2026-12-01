@@ -80,11 +80,26 @@ export interface GeneratedSiteSummary {
   updatedAt: number;
 }
 
+export interface WorkspaceFile {
+  path: string;
+  content: string;
+}
+
+export interface WorkspaceHistoryEntry {
+  id: string;
+  label: string;
+  createdAt: number;
+  title: string;
+  files: WorkspaceFile[];
+}
+
 export interface GeneratedSite extends GeneratedSiteSummary {
   ownerUserId: string;
   html: string;
   css: string;
   js: string;
+  files?: WorkspaceFile[];
+  history?: WorkspaceHistoryEntry[];
   createdAt: number;
 }
 
