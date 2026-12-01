@@ -34,6 +34,16 @@ interface SiteEditorClientProps {
 
 type EditorFileTab = 'html' | 'css' | 'js';
 
+interface EditorVersion {
+  id: number;
+  label: string;
+  createdAt: number;
+  title: string;
+  html: string;
+  css: string;
+  js: string;
+}
+
 function buildClientPreviewDoc(title: string, html: string, css: string, js: string): string {
   const rawHtml = html.trim();
   const trimmedCss = css.trim();
@@ -89,6 +99,8 @@ export default function SiteEditorClient({
   const [activeTab, setActiveTab] = useState<EditorFileTab>('html');
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [frameKey, setFrameKey] = useState(0);
+  const [versions, setVersions] = useState<EditorVersion[]>([]);
+  const [selectedVersionId, setSelectedVersionId] = useState('');
 
   // Authentication held strictly in React state (never localStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -123,6 +135,35 @@ export default function SiteEditorClient({
     () => buildClientPreviewDoc(title, html, css, js),
     [title, html, css, js]
   );
+
+  const saveEditorVersion = () => {
+    const createdAt = Date.now();
+    const version: EditorVersion = {
+      id: createdAt,
+      label: `Version ${versions.length + 1}`,
+      createdAt,
+      title,
+      html,
+      css,
+      js,
+    };
+    setVersions((current) => [version, ...current].slice(0, 20));
+    setSelectedVersionId(String(createdAt));
+    setSaveNotice('Version saved in this editor session.');
+  };
+
+  const restoreEditorVersion = (id: string) => {
+    setSelectedVersionId(id);
+    const version = versions.find((item) => String(item.id) === id);
+    if (!version) return;
+    setTitle(version.title);
+    setHtml(version.html);
+    setCss(version.css);
+    setJs(version.js);
+    setFrameKey((key) => key + 1);
+    setSaveNotice(`${version.label} restored. Save & Publish to update your live website.`);
+    setSaveError(null);
+  };
 
   const handleCopyUrl = async (kind: 'preview' | 'editor') => {
     const path = kind === 'preview' ? previewPath : editorPath;
@@ -417,6 +458,32 @@ export default function SiteEditorClient({
                 <span>{aiEditing ? 'Working…' : 'Run agent'}</span>
               </button>
             </form>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[10px] font-semibold text-[#737373] dark:text-[#A3A3A3]">Session history</span>
+                <select
+                  value={selectedVersionId}
+                  onChange={(event) => restoreEditorVersion(event.target.value)}
+                  aria-label="Restore an editor version"
+                  className="min-w-0 max-w-[190px] rounded-md border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#191919] px-2 py-1.5 text-[10px] text-[#555] dark:text-[#DDD]"
+                >
+                  <option value="">Choose a saved version ({versions.length}/20)</option>
+                  {versions.map((version) => (
+                    <option key={version.id} value={String(version.id)}>
+                      {version.label} · {new Date(version.createdAt).toLocaleTimeString()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={saveEditorVersion}
+                className="shrink-0 rounded-md border border-[#DCE6DF] dark:border-[#3A3A3A] bg-white dark:bg-[#191919] px-2.5 py-1.5 text-[10px] font-semibold text-[#15803D] hover:border-[#16A34A]"
+                title="Save a restore point for this editing session"
+              >
+                Save version
+              </button>
+            </div>
           </div>
         </section>
 
