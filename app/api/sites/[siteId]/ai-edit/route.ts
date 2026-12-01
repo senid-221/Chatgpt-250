@@ -64,7 +64,7 @@ export async function POST(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  let existing;
+  let existing: Awaited<ReturnType<typeof neonGetGeneratedSite>>;
   try {
     existing = await neonGetGeneratedSite(siteId, { origin });
   } catch (error) {
@@ -189,7 +189,7 @@ ${currentJs}
     );
   }
 
-  let saved;
+  let saved: Awaited<ReturnType<typeof neonUpdateGeneratedSite>>;
   try {
     saved = await neonUpdateGeneratedSite({
     siteId,
