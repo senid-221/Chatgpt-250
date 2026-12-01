@@ -128,14 +128,14 @@ function normalizeWorkspaceFiles(files: WorkspaceFile[]): WorkspaceFile[] {
   const seen = new Set<string>(); let total = 0;
   const normalized = files.map((file) => {
     if (!file || typeof file.path !== 'string' || typeof file.content !== 'string') throw new Error('Invalid workspace file.');
-    const path = file.path.replace(/\\\\/g, '/').split('/').filter((part) => part && part !== '.' && part !== '..').join('/');
+    const path = file.path.replace(/\\/g, '/').split('/').filter((part) => part && part !== '.' && part !== '..').join('/');
     if (!path || path.length > 160 || !/^[a-zA-Z0-9._/-]+$/.test(path)) throw new Error('Invalid workspace file path.');
     if (seen.has(path.toLowerCase())) throw new Error('Workspace file paths must be unique.');
     seen.add(path.toLowerCase()); total += file.content.length;
     if (file.content.length > 100000) throw new Error('A workspace file exceeds the 100 KB limit.');
     return { path, content: file.content };
   });
-  if (!normalized.some((file) => /(^|\\/)index\\.html?$/i.test(file.path)) && !normalized.some((file) => /\\.html?$/i.test(file.path))) throw new Error('Workspace must contain at least one HTML file.');
+  if (!normalized.some((file) => /(^|\/)index\.html?$/i.test(file.path)) && !normalized.some((file) => /\.html?$/i.test(file.path))) throw new Error('Workspace must contain at least one HTML file.');
   if (total > 400000) throw new Error('Workspace exceeds the 400 KB total file limit.');
   return normalized;
 }
@@ -143,6 +143,7 @@ function normalizeWorkspaceFiles(files: WorkspaceFile[]): WorkspaceFile[] {
 function rowToGeneratedSite(row: GeneratedSiteRow, origin = ''): GeneratedSite {
   const { previewPath, editorPath } = buildSitePaths(row.site_id);
   const normalizedOrigin = origin.replace(/\/+$/, '');
+  const workspace = decodeWorkspaceScript(row.js, row.html, row.css);
   return {
     siteId: row.site_id,
     ownerUserId: row.owner_user_id,
