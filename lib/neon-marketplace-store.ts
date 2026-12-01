@@ -11,7 +11,7 @@ function clean(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 function safePhone(value: unknown): string {
-  return clean(value, 32).replace(/[\\s()-]/g, '');
+  return clean(value, 32).replace(/[\s()-]/g, '');
 }
 export type MarketplaceProfileInput = {
   categoryId: string; displayName: string; businessName?: string; description?: string;
@@ -23,7 +23,7 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
   const categoryId = clean(input.categoryId, 80);
   const displayName = clean(input.displayName, 120);
   const phone = safePhone(input.phone), whatsapp = safePhone(input.whatsapp);
-  if (!categoryId || !displayName || !/^\\+?[0-9]{9,15}$/.test(phone) || !/^\\+?[0-9]{9,15}$/.test(whatsapp)) {
+  if (!categoryId || !displayName || !/^\+?[0-9]{9,15}$/.test(phone) || !/^\+?[0-9]{9,15}$/.test(whatsapp)) {
     return { ok: false as const, error: 'Icyiciro, izina, telefone na WhatsApp byuzuye kandi bifite format iboneye birakenewe.' };
   }
   const categories = await sql.query('SELECT category_id, requires_credential_review FROM marketplace_categories WHERE category_id=$1 AND active=true', [categoryId]) as Array<{category_id:string;requires_credential_review:boolean}>;
@@ -58,7 +58,7 @@ export async function createMarketplaceListing(input: {
       input.quantity??null,['available','limited','out_of_stock','on_request'].includes(input.stockStatus||'')?input.stockStatus:'available',now]);
   for (const [i,url] of (Array.isArray(input.images)?input.images.slice(0,8):[]).entries()) {
     const safe=clean(url,1000);
-    if(/^https:\\/\\//i.test(safe)) await sql.query('INSERT INTO marketplace_listing_images (image_id,listing_id,image_url,sort_order,created_at) VALUES ($1,$2,$3,$4,$5)',[randomUUID(),id,safe,i,now]);
+    if(/^https:\/\//i.test(safe)) await sql.query('INSERT INTO marketplace_listing_images (image_id,listing_id,image_url,sort_order,created_at) VALUES ($1,$2,$3,$4,$5)',[randomUUID(),id,safe,i,now]);
   }
   return {ok:true as const,listingId:id,status:'pending' as const};
 }
@@ -67,8 +67,8 @@ export async function searchMarketplace(query: string, filters?: {district?:stri
   const q=clean(query,180), district=clean(filters?.district,100), category=clean(filters?.categoryId,80);
   const kind=['product','service'].includes(filters?.kind||'')?filters?.kind:null;
   const limit=Math.min(20,Math.max(1,filters?.limit||8));
-  const terms=q.split(/\\s+/).filter(Boolean).slice(0,8);
-  const tsQuery=terms.map(t=>t.replace(/[^\\p{L}\\p{N}_]/gu,'')).filter(Boolean).map(t=>t+':*').join(' | ');
+  const terms=q.split(/\s+/).filter(Boolean).slice(0,8);
+  const tsQuery=terms.map(t=>t.replace(/[^\p{L}\p{N}_]/gu,'')).filter(Boolean).map(t=>t+':*').join(' | ');
   const rows=await sql.query(`
     SELECT l.listing_id,l.listing_kind,l.title,l.description,l.price_frw,l.price_unit,l.stock_status,
       p.profile_id,p.display_name,p.business_name,p.whatsapp,p.phone,p.district,p.sector,p.province,p.profile_photo_url,
