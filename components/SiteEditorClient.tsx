@@ -40,25 +40,19 @@ interface SiteEditorClientProps {
   editorPath: string;
 }
 
-function buildClientPreviewDoc(title: string, html: string, css: string, js: string): string {
+function buildClientPreviewDoc(title: string, html: string, css: string, js: string, files: WorkspaceFile[] = []): string {
   const rawHtml = html.trim();
-  const trimmedCss = css.trim();
-  const trimmedJs = js.trim();
+  const extraCss = files.filter((file) => /\\.css$/i.test(file.path) && file.content !== css).map((file) => file.content).join('\n');
+  const extraJs = files.filter((file) => /\\.js$/i.test(file.path) && file.content !== js).map((file) => file.content).join('\n');
+  const trimmedCss = [css.trim(), extraCss].filter(Boolean).join('\n');
+  const trimmedJs = [extraJs, js.trim()].filter(Boolean).join('\n');
   const styleBlock = trimmedCss ? `<style>\n${trimmedCss}\n</style>` : '';
   const scriptBlock = trimmedJs ? `<script>\n${trimmedJs}\n</script>` : '';
 
-  if (/<html[\s>]/i.test(rawHtml)) {
+  if (/<html[\\s>]/i.test(rawHtml)) {
     let doc = rawHtml;
-    if (styleBlock) {
-      doc = /<\/head>/i.test(doc)
-        ? doc.replace(/<\/head>/i, `${styleBlock}\n</head>`)
-        : `${styleBlock}\n${doc}`;
-    }
-    if (scriptBlock) {
-      doc = /<\/body>/i.test(doc)
-        ? doc.replace(/<\/body>/i, `${scriptBlock}\n</body>`)
-        : `${doc}\n${scriptBlock}`;
-    }
+    if (styleBlock) doc = /<\\/head>/i.test(doc) ? doc.replace(/<\\/head>/i, `${styleBlock}\n</head>`) : `${styleBlock}\n${doc}`;
+    if (scriptBlock) doc = /<\\/body>/i.test(doc) ? doc.replace(/<\\/body>/i, `${scriptBlock}\n</body>`) : `${doc}\n${scriptBlock}`;
     return doc;
   }
 
@@ -133,8 +127,8 @@ export default function SiteEditorClient({
   const [copiedLink, setCopiedLink] = useState<'preview' | 'editor' | null>(null);
 
   const assembledDoc = useMemo(
-    () => buildClientPreviewDoc(title, html, css, js),
-    [title, html, css, js]
+    () => buildClientPreviewDoc(title, html, css, js, files),
+    [title, html, css, js, files]
   );
 
   const saveEditorVersion = () => {
