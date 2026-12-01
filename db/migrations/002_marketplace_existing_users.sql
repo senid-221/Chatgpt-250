@@ -40,3 +40,7 @@ CREATE TABLE IF NOT EXISTS marketplace_audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_marketplace_audit_entity
   ON marketplace_audit_log(entity_type,entity_id,created_at DESC);
+
+INSERT INTO schema_migrations (version)
+VALUES ('002_marketplace_existing_users')
+ON CONFLICT (version) DO NOTHING;
