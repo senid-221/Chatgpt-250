@@ -580,13 +580,26 @@ export async function POST(req: NextRequest) {
           userText: latestUserMsg,
         });
         const configuredProviders = getFallbackProviders(availability);
+        const isProviderConfigured = (
+          provider: 'gemini' | CompatibleChatProvider
+        ): boolean => {
+          if (provider === 'gemini') return availability.geminiConfigured;
+          if (provider === 'openai') return availability.openaiConfigured;
+          if (provider === 'alibaba_cloud') return availability.alibabaCloudConfigured;
+          return getConfiguredCompatibleProviders().some((item) => item.id === provider);
+        };
+
+        // A saved model/provider choice can outlive a deployment's environment configuration.
+        // Never select a provider merely because the browser sent its ID: verify its key here,
+        // then fall back to another configured provider instead of returning a false "no key" error.
         let primaryProvider: 'gemini' | CompatibleChatProvider | 'none';
-        if (body.providerId) {
-          primaryProvider = body.providerId;
-        } else if (legacyPrimaryProvider !== 'none') {
+        const requestedProvider = body.providerId;
+        if (requestedProvider && isProviderConfigured(requestedProvider)) {
+          primaryProvider = requestedProvider;
+        } else if (legacyPrimaryProvider !== 'none' && isProviderConfigured(legacyPrimaryProvider)) {
           primaryProvider = legacyPrimaryProvider;
         } else {
-          primaryProvider = configuredProviders.length > 0 ? configuredProviders[0] : 'none';
+          primaryProvider = configuredProviders[0] || 'none';
         }
 
         if (primaryProvider === 'none') {
