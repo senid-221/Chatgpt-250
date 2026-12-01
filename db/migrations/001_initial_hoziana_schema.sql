@@ -88,7 +88,7 @@ ON CONFLICT (category_id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS marketplace_profiles (
   profile_id TEXT PRIMARY KEY,
-  account_user_id TEXT REFERENCES subscribers(user_id) ON DELETE SET NULL,
+  account_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   category_id TEXT NOT NULL REFERENCES marketplace_categories(category_id),
   display_name TEXT NOT NULL,
   business_name TEXT NOT NULL DEFAULT '',
@@ -182,7 +182,7 @@ CREATE INDEX IF NOT EXISTS idx_marketplace_listing_images_listing
 CREATE TABLE IF NOT EXISTS marketplace_reviews (
   review_id TEXT PRIMARY KEY,
   profile_id TEXT NOT NULL REFERENCES marketplace_profiles(profile_id) ON DELETE CASCADE,
-  reviewer_user_id TEXT REFERENCES subscribers(user_id) ON DELETE SET NULL,
+  reviewer_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comment TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','published','hidden')),
