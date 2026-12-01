@@ -201,6 +201,7 @@ export async function neonCreateGeneratedSite(input: {
   html: string;
   css?: string;
   js?: string;
+  files?: WorkspaceFile[];
   origin?: string;
 }): Promise<{ ok: true; site: GeneratedSite } | { ok: false; error: string }> {
   const ownerUserId = (input.ownerUserId || '').trim();
@@ -208,13 +209,19 @@ export async function neonCreateGeneratedSite(input: {
 
   const title = (input.title || '').trim().slice(0, 120) || 'Untitled Website';
   const description = (input.description || '').trim().slice(0, 400);
-  const html = typeof input.html === 'string' ? input.html : '';
-  const css = typeof input.css === 'string' ? input.css : '';
-  const js = typeof input.js === 'string' ? input.js : '';
+  let files: WorkspaceFile[];
+  try { files = input.files ? normalizeWorkspaceFiles(input.files) : defaultWorkspaceFiles(input.html || '', input.css || '', input.js || ''); }
+  catch (error) { return { ok: false, error: error instanceof Error ? error.message : 'Invalid workspace files.' }; }
+  const htmlFile = files.find((file) => /(^|\/)index\.html?$/i.test(file.path)) || files.find((file) => /\.html?$/i.test(file.path));
+  const cssFile = files.find((file) => /(^|\/)styles?\.css$/i.test(file.path)) || files.find((file) => /\.css$/i.test(file.path));
+  const jsFile = files.find((file) => /(^|\/)script\.js$/i.test(file.path)) || files.find((file) => /\.js$/i.test(file.path));
+  const html = input.files ? (htmlFile?.content || '') : (typeof input.html === 'string' ? input.html : '');
+  const css = input.files ? (cssFile?.content || '') : (typeof input.css === 'string' ? input.css : '');
+  const js = input.files ? (jsFile?.content || '') : (typeof input.js === 'string' ? input.js : '');
   if (!html.trim()) return { ok: false, error: 'Website HTML content cannot be empty.' };
-  if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) {
-    return { ok: false, error: 'Generated website files exceed maximum allowed size.' };
-  }
+  if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) return { ok: false, error: 'Generated website files exceed maximum allowed size.' };
+  const storedJs = encodeWorkspaceScript(js, files, []);
+  if (storedJs.length > 500000) return { ok: false, error: 'Generated workspace manifest exceeds maximum allowed size.' };
 
   const sql = getSql();
   await ensureSchema(sql);
@@ -227,7 +234,7 @@ export async function neonCreateGeneratedSite(input: {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8)
        ON CONFLICT (site_id) DO NOTHING
        RETURNING site_id,owner_user_id,title,description,html,css,js,created_at,updated_at`,
-      [siteId, ownerUserId, title, description, html, css, js, now]
+      [siteId, ownerUserId, title, description, html, css, storedJs, now]
     ) as GeneratedSiteRow[];
     if (rows[0]) return { ok: true, site: rowToGeneratedSite(rows[0], input.origin || '') };
   }
