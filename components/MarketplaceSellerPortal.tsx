@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FormEvent, useCallback, useEffect, useState } from 'react';
+import React, { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Clock3, Loader2, LogIn, PackagePlus, RefreshCw, Store } from 'lucide-react';
 
 type Category = { category_id: string; name_rw: string; name_en: string; description?: string; listing_kind: string; requires_credential_review: boolean };
