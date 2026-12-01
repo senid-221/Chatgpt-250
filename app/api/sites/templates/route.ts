@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
-import { getSiteTemplate, listSiteTemplates } from '@/lib/site-templates';
+import { getAllSiteTemplates, getSiteTemplate, listSiteTemplates } from '@/lib/site-templates';
 import { neonCreateGeneratedSite, resolveRequestOrigin } from '@/lib/neon-sites-store';
 
 export const runtime = 'nodejs';
 
 export async function GET() {
-  return NextResponse.json({ templates: listSiteTemplates() }, {
+  return NextResponse.json({ templates: getAllSiteTemplates() }, {
     headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600' },
   });
 }
