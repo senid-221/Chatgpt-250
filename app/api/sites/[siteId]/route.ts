@@ -28,13 +28,8 @@ export async function GET(
     return NextResponse.json({ error: 'Website not found.' }, { status: 404 });
   }
 
-feature/advanced-ai-image-backend
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
-=======
-  const token = extractBearerToken(req.headers.get('authorization'));
   const subscriber = await neonGetSubscriberFromSession(token);
- main
   const isOwner = Boolean(subscriber && subscriber.userId === site.ownerUserId);
 
   return NextResponse.json({
@@ -60,12 +55,8 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
- feature/advanced-ai-image-backend
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
-=======
-  const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = await neonGetSubscriberFromSession(token); main
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to save changes.' },
@@ -129,12 +120,8 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
-feature/advanced-ai-image-backend
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
-=======
-  const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = await neonGetSubscriberFromSession(token); main
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
