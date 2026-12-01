@@ -28,9 +28,7 @@ import {
   buildPreTaskAssistantMessage,
   classifyUserMessageAsTask,
 } from '@/lib/developer-payment';
-import {
-  extractBearerToken,
-} from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { resolveRequestOrigin } from '@/lib/sites-store-server';
 import {

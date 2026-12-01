@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { extractBearerToken, verifyUserSessionToken } from '@/lib/auth-store-server';
+import { extractBearerToken } from '@/lib/auth-crypto';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import {
-  deleteGeneratedSite,
-  getGeneratedSite,
   isValidSiteId,
   resolveRequestOrigin,
-  updateGeneratedSite,
-} from '@/lib/sites-store-server';
+  neonDeleteGeneratedSite,
+  neonGetGeneratedSite,
+  neonUpdateGeneratedSite,
+} from '@/lib/neon-sites-store';
 
 export async function GET(
   req: NextRequest,
@@ -18,13 +19,17 @@ export async function GET(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  const site = getGeneratedSite(siteId, { origin });
+  let site: Awaited<ReturnType<typeof neonGetGeneratedSite>>;
+  try { site = await neonGetGeneratedSite(siteId, { origin }); } catch (error) {
+    console.error('Generated site Neon read failed:', error);
+    return NextResponse.json({ error: 'Unable to load website. Check Neon DATABASE_URL and database schema.' }, { status: 500 });
+  }
   if (!site) {
     return NextResponse.json({ error: 'Website not found.' }, { status: 404 });
   }
 
   const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   const isOwner = Boolean(subscriber && subscriber.userId === site.ownerUserId);
 
   return NextResponse.json({
@@ -51,7 +56,7 @@ export async function PUT(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to save changes.' },
@@ -74,7 +79,8 @@ export async function PUT(
   }
 
   const origin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
-  const result = updateGeneratedSite({
+  let result: Awaited<ReturnType<typeof neonUpdateGeneratedSite>>;
+  try { result = await neonUpdateGeneratedSite({
     siteId,
     ownerUserId: subscriber.userId,
     title: typeof body.title === 'string' ? body.title : undefined,
@@ -83,7 +89,10 @@ export async function PUT(
     css: typeof body.css === 'string' ? body.css : undefined,
     js: typeof body.js === 'string' ? body.js : undefined,
     origin,
-  });
+  }); } catch (error) {
+    console.error('Generated site Neon update failed:', error);
+    return NextResponse.json({ error: 'Unable to save website. Check Neon DATABASE_URL and database schema.' }, { status: 500 });
+  }
 
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.code });
@@ -112,13 +121,17 @@ export async function DELETE(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
 
   const { siteId } = await context.params;
-  const result = deleteGeneratedSite(siteId, subscriber.userId);
+  let result: Awaited<ReturnType<typeof neonDeleteGeneratedSite>>;
+  try { result = await neonDeleteGeneratedSite(siteId, subscriber.userId); } catch (error) {
+    console.error('Generated site Neon deletion failed:', error);
+    return NextResponse.json({ error: 'Unable to delete website. Check Neon DATABASE_URL and database schema.' }, { status: 500 });
+  }
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.code });
   }
