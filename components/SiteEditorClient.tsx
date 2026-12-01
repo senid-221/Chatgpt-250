@@ -51,8 +51,8 @@ function buildClientPreviewDoc(title: string, html: string, css: string, js: str
 
   if (/<html[\s>]/i.test(rawHtml)) {
     let doc = rawHtml;
-    if (styleBlock) doc = /<\\/head>/i.test(doc) ? doc.replace(/<\\/head>/i, `${styleBlock}\n</head>`) : `${styleBlock}\n${doc}`;
-    if (scriptBlock) doc = /<\\/body>/i.test(doc) ? doc.replace(/<\\/body>/i, `${scriptBlock}\n</body>`) : `${doc}\n${scriptBlock}`;
+    if (styleBlock) doc = /<\/head>/i.test(doc) ? doc.replace(/<\/head>/i, `${styleBlock}\n</head>`) : `${styleBlock}\n${doc}`;
+    if (scriptBlock) doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, `${scriptBlock}\n</body>`) : `${doc}\n${scriptBlock}`;
     return doc;
   }
 
