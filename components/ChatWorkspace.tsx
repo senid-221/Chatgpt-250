@@ -223,9 +223,13 @@ export default function ChatWorkspace() {
     if (authError) {
       window.alert(authError);
       params.delete('googleAuthError');
-      const query = params.toString();
-      window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
     }
+    if (params.get('subscriberSignIn') === '1') {
+      setSubscriberAuthModalOpen(true);
+      params.delete('subscriberSignIn');
+    }
+    const query = params.toString();
+    window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
   }, []);
 
   const handleGoogleSignIn = useCallback(() => {
@@ -1347,6 +1351,8 @@ export default function ChatWorkspace() {
 
       <SubscriberAuthModal
         isOpen={subscriberAuthModalOpen}
+        googleUser={googleUser}
+        onGoogleSignIn={handleGoogleSignIn}
         subscriber={subscriberSession?.user ?? null}
         pendingTaskNotice={Boolean(pendingUnlockNodeId)}
         onClose={() => {
