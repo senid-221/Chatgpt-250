@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { getGoogleSession } from '@/lib/google-auth';
 import { extractBearerToken, USER_SESSION_COOKIE_NAME } from '@/lib/auth-crypto';
-import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';\nimport type { AuthenticatedSubscriber } from '@/lib/types';
+import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
+import type { AuthenticatedSubscriber } from '@/lib/types';
 
 export type MarketplaceIdentity = {
   email: string;
@@ -18,7 +19,9 @@ export async function getMarketplaceIdentity(request: NextRequest): Promise<Mark
 
   const token = request.cookies.get(USER_SESSION_COOKIE_NAME)?.value
     || extractBearerToken(request.headers.get('authorization'));
-  let subscriber: AuthenticatedSubscriber | null = null;\n  try { subscriber = await neonGetSubscriberFromSession(token); } catch { return null; }\n  if (!subscriber?.email) return null;
+  let subscriber: AuthenticatedSubscriber | null = null;
+  try { subscriber = await neonGetSubscriberFromSession(token); } catch { return null; }
+  if (!subscriber?.email) return null;
   return {
     email: subscriber.email.trim().toLowerCase(),
     name: subscriber.fullName || '',
