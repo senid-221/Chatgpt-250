@@ -193,6 +193,7 @@ CREATE INDEX IF NOT EXISTS idx_marketplace_reviews_profile
 
 CREATE TABLE IF NOT EXISTS marketplace_reports (
   report_id TEXT PRIMARY KEY,
+  reporter_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   profile_id TEXT REFERENCES marketplace_profiles(profile_id) ON DELETE CASCADE,
   listing_id TEXT REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
   reason TEXT NOT NULL,
