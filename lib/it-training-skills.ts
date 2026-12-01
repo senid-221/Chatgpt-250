@@ -68,6 +68,12 @@ export interface ExternalProviderAvailability {
   openaiConfigured: boolean;
   alibabaCloudConfigured: boolean;
   alibabaRegion?: 'intl' | 'cn';
+  additionalProviders?: Array<{
+    id: string;
+    name: string;
+    configured: boolean;
+    freeTier?: string;
+  }>;
 }
 
 export interface SystemInstructionInput {
@@ -146,10 +152,13 @@ export function buildChatSystemInstruction(
   ];
 
   if (input.externalProviders) {
-    const { geminiConfigured, openaiConfigured, alibabaCloudConfigured, alibabaRegion } =
+    const { geminiConfigured, openaiConfigured, alibabaCloudConfigured, alibabaRegion, additionalProviders } =
       input.externalProviders;
+    const additionalStatus = (additionalProviders || [])
+      .map((provider) => `- ${provider.name} (${provider.id}) configured: ${provider.configured} (tier: ${provider.freeTier || 'unknown'})`)
+      .join('\\n');
     sections.push(
-      `Current Server AI Provider Status (non-secret booleans):\n- Gemini API configured: ${Boolean(geminiConfigured)}\n- OpenAI API configured: ${openaiConfigured}\n- Alibaba Cloud (DashScope) API configured: ${alibabaCloudConfigured} (region: ${alibabaRegion || 'intl'})`
+      `Current Server AI Provider Status (non-secret booleans):\\n- Gemini API configured: ${Boolean(geminiConfigured)}\\n- OpenAI API configured: ${openaiConfigured}\\n- Alibaba Cloud (DashScope) API configured: ${alibabaCloudConfigured} (region: ${alibabaRegion || 'intl'})\\n${additionalStatus}`
     );
   }
 

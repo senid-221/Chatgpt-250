@@ -138,7 +138,14 @@ export default function AdminDashboard() {
       return;
     }
     window.sessionStorage.setItem('hoziana_admin_token', adminToken);
-    void loadAdminData(adminToken);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) return loadAdminData(adminToken);
+      return undefined;
+    });
+    return () => {
+      active = false;
+    };
   }, [adminToken, loadAdminData]);
 
   const handleAdminAuthSubmit = async (e: React.FormEvent) => {

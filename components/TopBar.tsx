@@ -15,12 +15,26 @@ import {
 import { CHAT_MODELS } from '@/lib/chat-utils';
 import { AuthenticatedSubscriber, CustomGPT, ModelId, Project } from '@/lib/types';
 
+type ProviderOption = {
+  id: string;
+  name: string;
+  configured: boolean;
+  freeTier: 'free' | 'limited-credit' | 'paid-or-trial';
+  defaultModel: string;
+  codingModel: string;
+  models: Array<{ id: string; name?: string }>;
+};
+
 interface TopBarProps {
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   onNewChat: () => void;
   selectedModel: ModelId;
   onSelectModel: (modelId: ModelId) => void;
+  providerOptions: ProviderOption[];
+  selectedProvider: string | null;
+  selectedProviderModel: string | null;
+  onSelectProvider: (providerId: string | null, modelId: string | null) => void;
   isTemporary: boolean;
   onToggleTemporary: () => void;
   hasMessages: boolean;
@@ -40,6 +54,10 @@ export default function TopBar({
   onNewChat,
   selectedModel,
   onSelectModel,
+  providerOptions,
+  selectedProvider,
+  selectedProviderModel,
+  onSelectProvider,
   isTemporary,
   onToggleTemporary,
   hasMessages,
@@ -53,6 +71,8 @@ export default function TopBar({
   onOpenSubscriberAuth,
 }: TopBarProps) {
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [expandedProviderId, setExpandedProviderId] = useState<string | null>(null);
+  const [providerModelSearch, setProviderModelSearch] = useState('');
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -103,9 +123,9 @@ export default function TopBar({
             aria-label={`Select model, current ${currentModel.name}`}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[17px] font-semibold text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#F4F4F4] dark:hover:bg-[#2F2F2F] transition-colors whitespace-nowrap"
           >
-            <span>{activeGpt ? activeGpt.name : 'Hoziana'}</span>
-            <span className="text-sm font-medium text-[#737373] dark:text-[#9B9B9B]">
-              {currentModel.id === 'gpt-4o' ? '4o' : currentModel.shortName}
+            <span>{selectedProvider ? providerOptions.find((item) => item.id === selectedProvider)?.name || 'AI Provider' : activeGpt ? activeGpt.name : 'Hoziana'}</span>
+            <span className="text-sm font-medium text-[#737373] dark:text-[#9B9B9B] max-w-[150px] truncate">
+              {selectedProvider ? selectedProviderModel || 'Default model' : currentModel.id === 'gpt-4o' ? '4o' : currentModel.shortName}
             </span>
             <ChevronDown className="w-4 h-4 text-[#737373] dark:text-[#9B9B9B]" />
           </button>
@@ -157,6 +177,102 @@ export default function TopBar({
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="my-2 border-t border-[#E5E5E5] dark:border-[#454545]" />
+              <div className="px-2.5 py-1.5 text-xs font-medium text-[#737373] dark:text-[#9B9B9B]">
+                AI Providers · Live model catalog
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onSelectProvider(null, null);
+                  setModelMenuOpen(false);
+                  setExpandedProviderId(null);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors ${
+                  !selectedProvider
+                    ? 'bg-[#F4F4F4] dark:bg-[#3A3A3A] font-semibold'
+                    : 'hover:bg-[#F7F7F7] dark:hover:bg-[#363636]'
+                }`}
+              >
+                Automatic provider selection
+                <span className="block text-xs text-[#737373] dark:text-[#9B9B9B]">Use configured providers and automatic fallback</span>
+              </button>
+              <div className="max-h-[340px] overflow-y-auto space-y-1 mt-1">
+                {providerOptions.filter((provider) => provider.configured).map((provider) => {
+                  const expanded = expandedProviderId === provider.id;
+                  const models = provider.models.length > 0
+                    ? provider.models
+                    : [{ id: provider.defaultModel }];
+                  const filteredModels = models.filter((model) =>
+                    model.id.toLowerCase().includes(providerModelSearch.toLowerCase()) ||
+                    (model.name || '').toLowerCase().includes(providerModelSearch.toLowerCase())
+                  );
+                  return (
+                    <div key={provider.id} className="rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExpandedProviderId(expanded ? null : provider.id);
+                          setProviderModelSearch('');
+                          if (!expanded) onSelectProvider(provider.id, provider.defaultModel);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-sm transition-colors ${
+                          selectedProvider === provider.id
+                            ? 'bg-[#F4F4F4] dark:bg-[#3A3A3A]'
+                            : 'hover:bg-[#F7F7F7] dark:hover:bg-[#363636]'
+                        }`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{provider.name}</span>
+                          <span className="block text-[11px] text-[#737373] dark:text-[#9B9B9B]">
+                            {provider.freeTier === 'free' ? 'Free tier · rate limited' : provider.freeTier === 'limited-credit' ? 'Limited free credits' : 'Paid / trial'}
+                          </span>
+                        </span>
+                        <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                      </button>
+                      {expanded && (
+                        <div className="px-2 pb-2">
+                          <input
+                            value={providerModelSearch}
+                            onChange={(event) => setProviderModelSearch(event.target.value)}
+                            placeholder="Search provider models..."
+                            className="w-full px-2.5 py-2 mb-1 rounded-lg text-xs bg-[#F7F7F7] dark:bg-[#252525] border border-[#E5E5E5] dark:border-[#454545] outline-none"
+                          />
+                          <div className="max-h-40 overflow-y-auto space-y-0.5">
+                            {filteredModels.slice(0, 100).map((model) => (
+                              <button
+                                key={model.id}
+                                type="button"
+                                onClick={() => {
+                                  onSelectProvider(provider.id, model.id);
+                                  setModelMenuOpen(false);
+                                }}
+                                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs break-all ${
+                                  selectedProvider === provider.id && selectedProviderModel === model.id
+                                    ? 'bg-[#E5E7EB] dark:bg-[#454545] font-semibold'
+                                    : 'hover:bg-[#F4F4F4] dark:hover:bg-[#363636]'
+                                }`}
+                              >
+                                {model.name || model.id}
+                              </button>
+                            ))}
+                            {filteredModels.length === 0 && (
+                              <p className="px-2.5 py-2 text-xs text-[#737373]">No matching model. Try another search.</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {providerOptions.every((provider) => !provider.configured) && (
+                  <p className="px-3 py-2 text-xs text-[#737373] dark:text-[#9B9B9B]">
+                    No additional provider keys configured yet. Add API keys in Vercel Environment Variables to enable them.
+                  </p>
+                )}
               </div>
             </div>
           )}
