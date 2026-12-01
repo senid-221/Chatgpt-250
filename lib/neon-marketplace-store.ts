@@ -46,6 +46,11 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
   if (!categories[0]) return { ok: false as const, error: 'Icyiciro ntikiboneka.' };
   const profilePhotoUrl=clean(input.profilePhotoUrl,1000);
   if(profilePhotoUrl && !/^https:\/\//i.test(profilePhotoUrl)) return { ok:false as const,error:'Ifoto y’umwirondoro igomba kuba ifite HTTPS.' };
+  const existing = await sql.query(
+    "SELECT profile_id, status FROM marketplace_profiles WHERE LOWER(email)=LOWER($1) AND status <> 'rejected' ORDER BY created_at DESC LIMIT 1",
+    [email.trim().toLowerCase()]
+  ) as Array<{ profile_id: string; status: string }>;
+  if (existing[0]) return { ok: true as const, profileId: existing[0].profile_id, status: existing[0].status, existing: true as const };
   const id = randomUUID(), now = Date.now();
   await sql.query(`INSERT INTO marketplace_profiles
     (profile_id,account_user_id,category_id,display_name,business_name,description,phone,whatsapp,email,province,district,sector,cell,village,profile_photo_url,contact_public,status,verification_status,admin_note,created_at,updated_at)
@@ -53,7 +58,7 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
     [id,accountUserId,categoryId,displayName,clean(input.businessName,120),clean(input.description,2000),phone,whatsapp,email.toLowerCase(),
       clean(input.province,100),clean(input.district,100),clean(input.sector,100),clean(input.cell,100),clean(input.village,100),
       clean(input.profilePhotoUrl,1000),categories[0].requires_credential_review?'pending':'unverified',now]);
-  return { ok: true as const, profileId: id, status: 'pending' as const };
+  return { ok: true as const, profileId: id, status: 'pending' as const, existing: false as const };
 }
 export async function createMarketplaceListing(input: {
   profileId:string; categoryId:string; kind:'product'|'service'; title:string; description?:string;
@@ -178,4 +183,25 @@ export async function moderateMarketplaceCredential(input:{id:string;action:'app
  if(!rows[0])return {ok:false as const,error:'Icyangombwa nticyabonetse.'};
  await sql.query('INSERT INTO marketplace_audit_log (audit_id,actor_user_id,action,entity_type,entity_id,created_at) VALUES ($1,$2,$3,$4,$5,$6)',[randomUUID(),input.adminId||'admin',input.action,'credential',input.id,now]);
  return {ok:true as const,status:rows[0].status};
+}
+
+
+export async function getMarketplaceSellerDashboard(email: string) {
+  const sql = db();
+  const profiles = await sql.query(
+    `SELECT profile_id, category_id, display_name, business_name, description, email, phone, whatsapp,
+      province, district, sector, status, verification_status, created_at
+     FROM marketplace_profiles
+     WHERE LOWER(email)=LOWER($1)
+     ORDER BY created_at DESC LIMIT 1`,
+    [clean(email, 200).toLowerCase()]
+  ) as Array<Record<string, unknown>>;
+  const profile = profiles[0] ?? null;
+  if (!profile) return { profile: null, listings: [] };
+  const listings = await sql.query(
+    `SELECT listing_id, listing_kind, title, description, price_frw, status, created_at
+     FROM marketplace_listings WHERE profile_id=$1 ORDER BY created_at DESC LIMIT 100`,
+    [String(profile.profile_id)]
+  ) as Array<Record<string, unknown>>;
+  return { profile, listings };
 }
