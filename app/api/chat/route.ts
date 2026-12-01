@@ -580,20 +580,44 @@ export async function POST(req: NextRequest) {
           userText: latestUserMsg,
         });
         const configuredProviders = getFallbackProviders(availability);
-        let primaryProvider: 'gemini' | CompatibleChatProvider | 'none';
-        if (body.providerId) {
-          primaryProvider = body.providerId;
-        } else if (legacyPrimaryProvider !== 'none') {
+        const isProviderConfigured = (
+          provider: 'gemini' | CompatibleChatProvider
+        ): boolean => {
+          if (provider === 'gemini') return availability.geminiConfigured;
+          if (provider === 'openai') return availability.openaiConfigured;
+          if (provider === 'alibaba_cloud') return availability.alibabaCloudConfigured;
+          return getConfiguredCompatibleProviders().some((item) => item.id === provider);
+        };
+
+        // A saved model/provider choice can outlive a deployment's environment configuration.
+        // Never select a provider merely because the browser sent its ID: verify its key here,
+        // then fall back to another configured provider instead of returning a false "no key" error.
+        let primaryProvider: 'gemini' | CompatibleChatProvider | null;
+        const requestedProvider = body.providerId;
+        const requestedProviderAccepted = Boolean(
+          requestedProvider && isProviderConfigured(requestedProvider)
+        );
+        if (requestedProviderAccepted && requestedProvider) {
+          primaryProvider = requestedProvider;
+        } else if (legacyPrimaryProvider !== 'none' && isProviderConfigured(legacyPrimaryProvider)) {
           primaryProvider = legacyPrimaryProvider;
         } else {
-          primaryProvider = configuredProviders.length > 0 ? configuredProviders[0] : 'none';
+          primaryProvider = configuredProviders[0] ?? null;
         }
 
-        if (primaryProvider === 'none') {
+        if (!primaryProvider) {
           throw new Error(
             'No AI provider API key is configured. Add at least one provider key: GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
           );
         }
+
+        // Clear stale browser model overrides whenever the requested provider is rejected.
+        // The selected provider then uses its own model mapping and configuration.
+        const providerBody: ChatRequestBody = {
+          ...body,
+          providerId: primaryProvider,
+          providerModel: requestedProviderAccepted ? body.providerModel : undefined,
+        };
 
         const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
         const systemProviderStatus = {
@@ -633,7 +657,7 @@ export async function POST(req: NextRequest) {
               await runOpenAICompatibleStream({
                 provider,
                 providerModel: provider === primaryProvider ? body.providerModel : undefined,
-                body,
+                body: providerBody,
                 systemInstruction,
                 availability,
                 ownerUserId: authenticatedSubscriber?.userId,
@@ -666,7 +690,7 @@ export async function POST(req: NextRequest) {
         }
 
         const ai = getGeminiClient();
-        const { model, thinkingLevel } = mapModelAndThinking(body);
+        const { model, thinkingLevel } = mapModelAndThinking(providerBody);
 
         const contents: Content[] = body.messages.map((msg) => {
           const parts: Part[] = [];
