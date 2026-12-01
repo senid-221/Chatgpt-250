@@ -594,7 +594,10 @@ export async function POST(req: NextRequest) {
         // then fall back to another configured provider instead of returning a false "no key" error.
         let primaryProvider: 'gemini' | CompatibleChatProvider | null;
         const requestedProvider = body.providerId;
-        if (requestedProvider && isProviderConfigured(requestedProvider)) {
+        const requestedProviderAccepted = Boolean(
+          requestedProvider && isProviderConfigured(requestedProvider)
+        );
+        if (requestedProviderAccepted && requestedProvider) {
           primaryProvider = requestedProvider;
         } else if (legacyPrimaryProvider !== 'none' && isProviderConfigured(legacyPrimaryProvider)) {
           primaryProvider = legacyPrimaryProvider;
@@ -607,6 +610,14 @@ export async function POST(req: NextRequest) {
             'No AI provider API key is configured. Add at least one provider key: GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
           );
         }
+
+        // Clear stale browser model overrides whenever the requested provider is rejected.
+        // The selected provider then uses its own model mapping and configuration.
+        const providerBody: ChatRequestBody = {
+          ...body,
+          providerId: primaryProvider,
+          providerModel: requestedProviderAccepted ? body.providerModel : undefined,
+        };
 
         const requestOrigin = resolveRequestOrigin(req.headers, req.nextUrl.origin);
         const systemProviderStatus = {
@@ -646,7 +657,7 @@ export async function POST(req: NextRequest) {
               await runOpenAICompatibleStream({
                 provider,
                 providerModel: provider === primaryProvider ? body.providerModel : undefined,
-                body,
+                body: providerBody,
                 systemInstruction,
                 availability,
                 ownerUserId: authenticatedSubscriber?.userId,
@@ -679,7 +690,7 @@ export async function POST(req: NextRequest) {
         }
 
         const ai = getGeminiClient();
-        const { model, thinkingLevel } = mapModelAndThinking(body);
+        const { model, thinkingLevel } = mapModelAndThinking(providerBody);
 
         const contents: Content[] = body.messages.map((msg) => {
           const parts: Part[] = [];
