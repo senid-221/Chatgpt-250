@@ -75,10 +75,10 @@ export async function POST(req: NextRequest) {
   }
   const plan = parsePlannerResponse(raw);
   if (!plan || !Array.isArray(plan.files) || !plan.files.length) return NextResponse.json({ error: 'AI ntiyagaruye project plan na files byujuje ibisabwa. Ongera ugerageze.' }, { status: 502 });
-  const normalizedFiles = plan.files.filter((file) => file && typeof file.path === 'string' && typeof file.content === 'string').slice(0, 12).map((file) => ({ path: file.path.replace(/^\\/+/, '').replace(/\\.\\.(?:\\/|$)/g, ''), purpose: typeof file.purpose === 'string' ? file.purpose.slice(0, 240) : '', content: file.content.slice(0, 50000) }));
-  const htmlFile = normalizedFiles.find((file) => /(^|\\/)index\\.html$/i.test(file.path)) || normalizedFiles.find((file) => /\\.html?$/i.test(file.path));
-  const cssFile = normalizedFiles.find((file) => /\\.css$/i.test(file.path));
-  const jsFile = normalizedFiles.find((file) => /\\.js$/i.test(file.path));
+  const normalizedFiles = plan.files.filter((file) => file && typeof file.path === 'string' && typeof file.content === 'string').slice(0, 12).map((file) => ({ path: file.path.split('/').filter((part) => part && part !== '.' && part !== '..').join('/').replace(/[^a-zA-Z0-9._/-]/g, '-'), purpose: typeof file.purpose === 'string' ? file.purpose.slice(0, 240) : '', content: file.content.slice(0, 50000) }));
+  const htmlFile = normalizedFiles.find((file) => /(^|\/)index\.html$/i.test(file.path)) || normalizedFiles.find((file) => /\.html?$/i.test(file.path));
+  const cssFile = normalizedFiles.find((file) => /\.css$/i.test(file.path));
+  const jsFile = normalizedFiles.find((file) => /\.js$/i.test(file.path));
   if (!htmlFile?.content.trim()) return NextResponse.json({ error: 'Project planner ntiyatanze HTML starter file.' }, { status: 502 });
   if (normalizedFiles.some((file) => !file.path || file.path.length > 120)) return NextResponse.json({ error: 'AI yatanze file path itemewe.' }, { status: 502 });
   try {
