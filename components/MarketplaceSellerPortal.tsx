@@ -19,7 +19,10 @@ export default function MarketplaceSellerPortal() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [listingOpen, setListingOpen] = useState(false);
-  const [listingBusy, setListingBusy] = useState(false);\n  const [credentialBusy, setCredentialBusy] = useState(false);\n  const [credentialUploading, setCredentialUploading] = useState(false);\n  const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
+  const [listingBusy, setListingBusy] = useState(false);
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialUploading, setCredentialUploading] = useState(false);
+  const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
   const [form, setForm] = useState({ categoryId: '', displayName: '', businessName: '', description: '', phone: '', whatsapp: '', province: 'Kigali City', district: '', sector: '', cell: '', village: '', profilePhotoUrl: '' });
   const [listing, setListing] = useState({ categoryId: '', kind: 'product', title: '', description: '', priceFrw: '' });
 
@@ -121,7 +124,9 @@ export default function MarketplaceSellerPortal() {
   };
 
   const statusLabel = (status: string) => (({ pending: 'Birategereje kwemezwa', approved: 'Yemejwe', rejected: 'Yanzwe', suspended: 'Yahagaritswe', published: 'Yashyizwe ku isoko', archived: 'Yahagaritswe', verified: 'Byagenzuwe' } as Record<string, string>)[status] || status);
-  const listingCategories = categories.filter((category) => category.listing_kind === 'both' || category.listing_kind === listing.kind);\n  const defaultListingCategoryId = listingCategories.some((category) => category.category_id === data?.profile?.category_id) ? data?.profile?.category_id || '' : listingCategories[0]?.category_id || '';\n  const statusClass = (status: string) => status === 'approved' || status === 'published' || status === 'verified' ? 'text-[#15803D] bg-[#DCFCE7] dark:bg-[#14351F] dark:text-[#86EFAC]' : status === 'rejected' || status === 'suspended' || status === 'archived' ? 'text-[#B91C1C] bg-[#FEE2E2] dark:bg-[#3A1C1C] dark:text-[#FCA5A5]' : 'text-[#A16207] bg-[#FEF3C7] dark:bg-[#3A2D12] dark:text-[#FDE68A]';
+  const listingCategories = categories.filter((category) => category.listing_kind === 'both' || category.listing_kind === listing.kind);
+  const defaultListingCategoryId = listingCategories.some((category) => category.category_id === data?.profile?.category_id) ? data?.profile?.category_id || '' : listingCategories[0]?.category_id || '';
+  const statusClass = (status: string) => status === 'approved' || status === 'published' || status === 'verified' ? 'text-[#15803D] bg-[#DCFCE7] dark:bg-[#14351F] dark:text-[#86EFAC]' : status === 'rejected' || status === 'suspended' || status === 'archived' ? 'text-[#B91C1C] bg-[#FEE2E2] dark:bg-[#3A1C1C] dark:text-[#FCA5A5]' : 'text-[#A16207] bg-[#FEF3C7] dark:bg-[#3A2D12] dark:text-[#FDE68A]';
 
   return (
     <main className="min-h-screen bg-[#F7F8F7] dark:bg-[#171717] text-[#171717] dark:text-[#ECECEC] px-4 py-8 sm:px-6">
