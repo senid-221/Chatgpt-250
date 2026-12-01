@@ -3,7 +3,7 @@ import { neon } from '@neondatabase/serverless';
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) throw new Error('DATABASE_URL is required.');
 const sql = neon(DATABASE_URL);
-const layerUrl = 'https://gis-server.statistics.gov.rw/server/rest/services/Hosted/Cell_Boundary_2022__Open_Data_/FeatureServer/3/query';
+const layerUrl = 'https://gis-server.statistics.gov.rw/server/rest/services/Hosted/Village_Boundary_2022/FeatureServer/3/query';
 const fields = 'province,province_id,district,district_id,sector,sector_id,cell,cell_id,village,village_id';
 const nodes = new Map();
 
