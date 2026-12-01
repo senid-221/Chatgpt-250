@@ -226,7 +226,7 @@ export default function ChatWorkspace() {
       params.delete('googleAuthError');
     }
     if (params.get('subscriberSignIn') === '1') {
-      setSubscriberAuthModalOpen(true);
+      queueMicrotask(() => setSubscriberAuthModalOpen(true));
       params.delete('subscriberSignIn');
     }
     const query = params.toString();
