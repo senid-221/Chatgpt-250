@@ -22,7 +22,7 @@ export default function MarketplaceDiscovery() {
   const [kind, setKind] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);\n  const [pickedSellers, setPickedSellers] = useState<string[]>([]);
   const [showPicks, setShowPicks] = useState(false);
   const [sharing, setSharing] = useState(false);
 
@@ -55,8 +55,8 @@ export default function MarketplaceDiscovery() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  const pickedItems = useMemo(() => items.filter((item) => picked.includes(item.listingId)), [items, picked]);
-  const togglePick = (id: string) => setPicked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  const pickedItems = useMemo(() => items.filter((item) => picked.includes(item.listingId) || pickedSellers.includes(item.owner.id)), [items, picked, pickedSellers]);
+  const togglePick = (id: string) => setPicked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);\n  const toggleSeller = (id: string) => setPickedSellers((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
 
   const shareItems = async (selected: Listing[]) => {
     if (!selected.length || sharing) return;
@@ -83,7 +83,7 @@ export default function MarketplaceDiscovery() {
         <nav className="flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-2 font-semibold tracking-tight"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#123b2a] text-white shadow-lg shadow-emerald-950/15"><Store className="h-5 w-5" /></span><span>Hoziana <span className="text-emerald-700 dark:text-emerald-400">Market</span></span></a>
           <div className="flex items-center gap-2">
-            <button onClick={() => setShowPicks((v) => !v)} className={'relative flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition ' + (showPicks ? 'border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-black/10 bg-white/75 hover:border-emerald-500 dark:border-white/10 dark:bg-white/5')}><Bookmark className="h-4 w-4" /> Ibyatoranyijwe <span className="rounded-full bg-emerald-700 px-1.5 text-[11px] text-white">{picked.length}</span></button>
+            <button onClick={() => setShowPicks((v) => !v)} className={'relative flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition ' + (showPicks ? 'border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-black/10 bg-white/75 hover:border-emerald-500 dark:border-white/10 dark:bg-white/5')}><Bookmark className="h-4 w-4" /> Ibyatoranyijwe <span className="rounded-full bg-emerald-700 px-1.5 text-[11px] text-white">{picked.length + pickedSellers.length}</span></button>
             <a href="/marketplace/seller" className="hidden rounded-full bg-[#123b2a] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-950/15 transition hover:-translate-y-0.5 sm:inline-flex">Shyiraho ibicuruzwa <ArrowRight className="ml-2 h-4 w-4" /></a>
           </div>
         </nav>
@@ -120,7 +120,7 @@ export default function MarketplaceDiscovery() {
 
         <div className="mt-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-[#718077] dark:text-[#9aaa9f]"><SlidersHorizontal className="h-4 w-4" /> {loading ? 'Turashakisha...' : shown.length + ' byabonetse'}</div>
-          <div className="flex items-center gap-3"><button onClick={clearFilters} className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">Siba filters</button>{picked.length > 0 && <button onClick={() => void shareItems(pickedItems)} disabled={sharing} className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"><Share2 className="h-3.5 w-3.5" /> Sangiza ibyo watoranyije</button>}</div>
+          <div className="flex items-center gap-3"><button onClick={clearFilters} className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">Siba filters</button>{(picked.length > 0 || pickedSellers.length > 0) && <button onClick={() => void shareItems(pickedItems)} disabled={sharing} className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50"><Share2 className="h-3.5 w-3.5" /> Sangiza ibyo watoranyije</button>}</div>
         </div>
 
         {error && <div role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
@@ -128,7 +128,7 @@ export default function MarketplaceDiscovery() {
           shown.length === 0 ? <div className="mt-6 rounded-3xl border border-dashed border-emerald-900/20 bg-white/60 px-6 py-16 text-center dark:border-white/10 dark:bg-white/5"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"><Package className="h-6 w-6" /></div><h3 className="mt-4 text-lg font-semibold">{showPicks ? 'Nta kintu uratoranya.' : 'Nta bicuruzwa bihuye n’ishakisha.'}</h3><p className="mt-2 text-sm text-[#718077] dark:text-[#9aaa9f]">{showPicks ? 'Kanda ku kimenyetso cyo kubika ku gicuruzwa ushaka kuzigama.' : 'Gerageza guhindura amagambo washakishije cyangwa filters.'}</p><button onClick={() => { setShowPicks(false); clearFilters(); }} className="mt-5 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Reba ibiri ku isoko</button></div> :
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((item, index) => {
-              const isPicked = picked.includes(item.listingId);
+              const isPicked = picked.includes(item.listingId);\n              const isSellerPicked = pickedSellers.includes(item.owner.id);
               const image = item.images?.[0];
               const location = [item.owner.sector, item.owner.district, item.owner.province].filter(Boolean).join(', ');
               const wa = item.owner.whatsapp?.replace(/[^0-9]/g, '');
@@ -146,7 +146,7 @@ export default function MarketplaceDiscovery() {
                   <div className="mt-3 flex items-center gap-2 border-t border-black/[.06] pt-3 dark:border-white/10">
                     {item.owner.photo ? <img src={item.owner.photo} alt="" className="h-8 w-8 rounded-full object-cover" /> : <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{(item.owner.businessName || item.owner.name || 'H').slice(0,1).toUpperCase()}</div>}
                     <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.owner.businessName || item.owner.name}</p><p className="flex items-center gap-1 truncate text-[10px] text-[#87948b]"><MapPin className="h-3 w-3 shrink-0" />{location || 'Aho ari ho hose'}</p></div>
-                    {wa ? <a href={'https://wa.me/' + wa + '?text=' + encodeURIComponent('Muraho, nabonye ' + item.title + ' kuri Hoziana Marketplace. Mwamfasha kumenya byinshi?')} target="_blank" rel="noreferrer" aria-label="Vugana n'umucuruzi kuri WhatsApp" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8f7ec] text-[#168044] transition hover:scale-110 hover:bg-[#168044] hover:text-white dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle className="h-4 w-4" /></a> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f1f4f1] text-[#a2aca5] dark:bg-white/5"><Store className="h-4 w-4" /></span>}
+                    <button onClick={() => toggleSeller(item.owner.id)} aria-label={isSellerPicked ? 'Kuramo umucuruzi mu byatoranyijwe' : 'Toranya umucuruzi'} title={isSellerPicked ? 'Umucuruzi yatoranyijwe' : 'Toranya umucuruzi'} className={'grid h-9 w-9 shrink-0 place-items-center rounded-full border transition hover:scale-110 ' + (isSellerPicked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-black/5 bg-white text-emerald-800 dark:border-white/10 dark:bg-white/5 dark:text-emerald-300')}><Store className="h-4 w-4" /></button>{wa ? <a href={'https://wa.me/' + wa + '?text=' + encodeURIComponent('Muraho, nabonye ' + item.title + ' kuri Hoziana Marketplace. Mwamfasha kumenya byinshi?')} target="_blank" rel="noreferrer" aria-label="Vugana n'umucuruzi kuri WhatsApp" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8f7ec] text-[#168044] transition hover:scale-110 hover:bg-[#168044] hover:text-white dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle className="h-4 w-4" /></a> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f1f4f1] text-[#a2aca5] dark:bg-white/5"><Store className="h-4 w-4" /></span>}
                   </div>
                 </div>
               </article>;
