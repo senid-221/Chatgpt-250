@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Save,
   Smartphone,
+  Tablet,
   Sparkles,
 } from 'lucide-react';
 import { AuthenticatedSubscriber } from '@/lib/types';
@@ -86,7 +87,7 @@ export default function SiteEditorClient({
   const [css, setCss] = useState(initialCss);
   const [js, setJs] = useState(initialJs);
   const [activeTab, setActiveTab] = useState<EditorFileTab>('html');
-  const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [frameKey, setFrameKey] = useState(0);
 
   // Authentication held strictly in React state (never localStorage)
@@ -441,19 +442,38 @@ export default function SiteEditorClient({
                 )}
                 <span>Copy URL</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setViewport(viewport === 'desktop' ? 'mobile' : 'desktop')}
-                className="p-1 rounded-md text-[#5D5D5D] dark:text-[#B4B4B4] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]"
-                aria-label="Toggle mobile preview"
-                title="Toggle Desktop / Mobile"
-              >
-                {viewport === 'desktop' ? (
-                  <Smartphone className="w-3.5 h-3.5" />
-                ) : (
+              <div className="inline-flex items-center rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] p-0.5" role="group" aria-label="Preview device size">
+                <button
+                  type="button"
+                  onClick={() => setViewport('desktop')}
+                  aria-pressed={viewport === 'desktop'}
+                  className={`rounded-md p-1.5 transition ${viewport === 'desktop' ? 'bg-white dark:bg-[#3A3A3A] text-[#15803D] shadow-sm' : 'text-[#777] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]'}`}
+                  aria-label="Desktop preview"
+                  title="Desktop · fluid width"
+                >
                   <Monitor className="w-3.5 h-3.5" />
-                )}
-              </button>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewport('tablet')}
+                  aria-pressed={viewport === 'tablet'}
+                  className={`rounded-md p-1.5 transition ${viewport === 'tablet' ? 'bg-white dark:bg-[#3A3A3A] text-[#15803D] shadow-sm' : 'text-[#777] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]'}`}
+                  aria-label="Tablet preview"
+                  title="Tablet · 768px"
+                >
+                  <Tablet className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewport('mobile')}
+                  aria-pressed={viewport === 'mobile'}
+                  className={`rounded-md p-1.5 transition ${viewport === 'mobile' ? 'bg-white dark:bg-[#3A3A3A] text-[#15803D] shadow-sm' : 'text-[#777] hover:bg-[#EBEBEB] dark:hover:bg-[#2F2F2F]'}`}
+                  aria-label="Mobile preview"
+                  title="Mobile · 390px"
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setFrameKey((k) => k + 1)}
@@ -468,9 +488,8 @@ export default function SiteEditorClient({
 
           <div className="flex-1 min-h-0 overflow-auto flex items-stretch justify-center p-3">
             <div
-              className={`bg-white rounded-xl border border-[#E5E5E5] dark:border-[#2F2F2F] shadow-xs overflow-hidden transition-all ${
-                viewport === 'mobile' ? 'w-[390px] max-w-full' : 'w-full h-full'
-              }`}
+              className="bg-white rounded-xl border border-[#E5E5E5] dark:border-[#2F2F2F] shadow-xs overflow-hidden transition-[width] duration-300 max-w-full h-full"
+              style={{ width: viewport === 'mobile' ? '390px' : viewport === 'tablet' ? '768px' : '100%' }}
             >
               <iframe
                 key={frameKey}
