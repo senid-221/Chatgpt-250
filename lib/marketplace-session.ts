@@ -10,7 +10,8 @@ export type MarketplaceIdentity = {
 };
 
 export async function getMarketplaceIdentity(request: NextRequest): Promise<MarketplaceIdentity | null> {
-  const googleUser = await getGoogleSession();
+  let googleUser: Awaited<ReturnType<typeof getGoogleSession>> = null;
+  try { googleUser = await getGoogleSession(); } catch { /* Subscriber sessions remain usable if Google OAuth is not configured. */ }
   if (googleUser?.email) {
     return { email: googleUser.email.trim().toLowerCase(), name: googleUser.name || '', provider: 'google' };
   }
