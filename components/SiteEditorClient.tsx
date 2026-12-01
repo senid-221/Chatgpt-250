@@ -292,9 +292,9 @@ export default function SiteEditorClient({
   const currentCode = activeFile?.content || '';
   const syncCoreFiles = (nextFiles: WorkspaceFile[]) => {
     setFiles(nextFiles);
-    setHtml(nextFiles.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.content || '');
-    setCss(nextFiles.find((file) => /(^|\/)styles?\.css$/i.test(file.path))?.content || '');
-    setJs(nextFiles.find((file) => /(^|\/)script\.js$/i.test(file.path))?.content || '');
+    setHtml((nextFiles.find((file) => /(^|\/)index\.html?$/i.test(file.path)) || nextFiles.find((file) => /\.html?$/i.test(file.path)))?.content || '');
+    setCss((nextFiles.find((file) => /(^|\/)styles?\.css$/i.test(file.path)) || nextFiles.find((file) => /\.css$/i.test(file.path)))?.content || '');
+    setJs((nextFiles.find((file) => /(^|\/)script\.js$/i.test(file.path)) || nextFiles.find((file) => /\.js$/i.test(file.path)))?.content || '');
     setFrameKey((key) => key + 1);
   };
   const handleCodeChange = (value: string) => {
