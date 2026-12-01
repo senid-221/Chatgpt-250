@@ -40,7 +40,23 @@ const tables = await sql`
       'subscribers',
       'access_requests',
       'generated_sites',
-      'schema_migrations'
+      'schema_migrations',
+  'marketplace_categories',
+  'marketplace_profiles',
+  'marketplace_credentials',
+  'marketplace_listings',
+  'marketplace_listing_images',
+  'marketplace_reviews',
+  'marketplace_reports',
+  'marketplace_audit_log',
+      'marketplace_categories',
+      'marketplace_profiles',
+      'marketplace_credentials',
+      'marketplace_listings',
+      'marketplace_listing_images',
+      'marketplace_reviews',
+      'marketplace_reports',
+      'marketplace_audit_log'
     )
   ORDER BY table_name
 `;
