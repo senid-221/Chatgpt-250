@@ -156,9 +156,9 @@ export default function SiteEditorClient({
     const restored = version.files.map((file) => ({ ...file }));
     setFiles(restored);
     setTitle(version.title);
-    setHtml(restored.find((file) => /(^|\\/)index\\.html?$/i.test(file.path))?.content || '');
-    setCss(restored.find((file) => /(^|\\/)styles?\\.css$/i.test(file.path))?.content || '');
-    setJs(restored.find((file) => /(^|\\/)script\\.js$/i.test(file.path))?.content || '');
+    setHtml(restored.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.content || '');
+    setCss(restored.find((file) => /(^|\/)styles?\.css$/i.test(file.path))?.content || '');
+    setJs(restored.find((file) => /(^|\/)script\.js$/i.test(file.path))?.content || '');
     setActiveFilePath(restored[0]?.path || 'index.html');
     setFrameKey((key) => key + 1);
     setSaveNotice(`${version.label} restored. Save & Publish to persist this version.`);
@@ -274,9 +274,9 @@ export default function SiteEditorClient({
         if (index >= 0) updatedFiles[index] = { ...updatedFiles[index], content };
         else updatedFiles.push({ path: fallback, content });
       };
-      upsertCore(/\\.html?$/i, 'index.html', data.site.html);
-      upsertCore(/\\.css$/i, 'styles.css', data.site.css);
-      upsertCore(/(^|\\/)script\\.js$/i, 'script.js', data.site.js);
+      upsertCore(/\.html?$/i, 'index.html', data.site.html);
+      upsertCore(/\.css$/i, 'styles.css', data.site.css);
+      upsertCore(/(^|\/)script\.js$/i, 'script.js', data.site.js);
       syncCoreFiles(updatedFiles);
       setAiPrompt('');
       setSaveNotice(data.summary || 'Updated with AI');
@@ -292,23 +292,23 @@ export default function SiteEditorClient({
   const currentCode = activeFile?.content || '';
   const syncCoreFiles = (nextFiles: WorkspaceFile[]) => {
     setFiles(nextFiles);
-    setHtml(nextFiles.find((file) => /(^|\\/)index\\.html?$/i.test(file.path))?.content || '');
-    setCss(nextFiles.find((file) => /(^|\\/)styles?\\.css$/i.test(file.path))?.content || '');
-    setJs(nextFiles.find((file) => /(^|\\/)script\\.js$/i.test(file.path))?.content || '');
+    setHtml(nextFiles.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.content || '');
+    setCss(nextFiles.find((file) => /(^|\/)styles?\.css$/i.test(file.path))?.content || '');
+    setJs(nextFiles.find((file) => /(^|\/)script\.js$/i.test(file.path))?.content || '');
     setFrameKey((key) => key + 1);
   };
   const handleCodeChange = (value: string) => {
     if (!activeFile) return;
     const next = files.map((file) => file.path === activeFile.path ? { ...file, content: value } : file);
     setFiles(next);
-    if (/\\.html?$/i.test(activeFile.path)) setHtml(value);
-    if (/\\.css$/i.test(activeFile.path)) setCss(value);
-    if (/\\.js$/i.test(activeFile.path) && /(^|\\/)script\\.js$/i.test(activeFile.path)) setJs(value);
+    if (/\.html?$/i.test(activeFile.path)) setHtml(value);
+    if (/\.css$/i.test(activeFile.path)) setCss(value);
+    if (/\.js$/i.test(activeFile.path) && /(^|\/)script\.js$/i.test(activeFile.path)) setJs(value);
   };
   const addWorkspaceFile = () => {
     const path = window.prompt('New file path (example: src/app.js):');
     if (!path) return;
-    const clean = path.trim().replace(/\\\\/g, '/').replace(/^\\/+/, '');
+    const clean = path.trim().replace(/\\/g, '/').replace(/^\\/+/, '');
     if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..')) {
       setSaveError('Invalid file path. Use letters, numbers, dots, underscores, hyphens and folders.'); return;
     }
@@ -321,7 +321,7 @@ export default function SiteEditorClient({
     if (!activeFile) return;
     const path = window.prompt('Rename file:', activeFile.path);
     if (!path || path.trim() === activeFile.path) return;
-    const clean = path.trim().replace(/\\\\/g, '/').replace(/^\\/+/, '');
+    const clean = path.trim().replace(/\\/g, '/').replace(/^\\/+/, '');
     if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..') || files.some((file) => file.path.toLowerCase() === clean.toLowerCase())) {
       setSaveError('Invalid or already-used file path.'); return;
     }
@@ -331,7 +331,7 @@ export default function SiteEditorClient({
   const deleteWorkspaceFile = () => {
     if (!activeFile) return;
     if (files.length <= 1) { setSaveError('A project must keep at least one file.'); return; }
-    if (/\\.html?$/i.test(activeFile.path) && files.filter((file) => /\\.html?$/i.test(file.path)).length === 1) { setSaveError('Keep at least one HTML file in the project.'); return; }
+    if (/\.html?$/i.test(activeFile.path) && files.filter((file) => /\.html?$/i.test(file.path)).length === 1) { setSaveError('Keep at least one HTML file in the project.'); return; }
     if (!window.confirm(`Delete ${activeFile.path}? This change is saved when you click Save & Publish.`)) return;
     const next = files.filter((file) => file.path !== activeFile.path);
     syncCoreFiles(next); setActiveFilePath(next[0].path); setSaveNotice('File deleted from workspace. Save & Publish to persist it.');
