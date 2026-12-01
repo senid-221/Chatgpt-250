@@ -18,8 +18,7 @@ export async function getMarketplaceIdentity(request: NextRequest): Promise<Mark
 
   const token = request.cookies.get(USER_SESSION_COOKIE_NAME)?.value
     || extractBearerToken(request.headers.get('authorization'));
-  const subscriber = await neonGetSubscriberFromSession(token);
-  if (!subscriber?.email) return null;
+  let subscriber = null;\n  try { subscriber = await neonGetSubscriberFromSession(token); } catch { return null; }\n  if (!subscriber?.email) return null;
   return {
     email: subscriber.email.trim().toLowerCase(),
     name: subscriber.fullName || '',
