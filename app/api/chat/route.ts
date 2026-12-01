@@ -592,17 +592,17 @@ export async function POST(req: NextRequest) {
         // A saved model/provider choice can outlive a deployment's environment configuration.
         // Never select a provider merely because the browser sent its ID: verify its key here,
         // then fall back to another configured provider instead of returning a false "no key" error.
-        let primaryProvider: 'gemini' | CompatibleChatProvider | 'none';
+        let primaryProvider: 'gemini' | CompatibleChatProvider | null;
         const requestedProvider = body.providerId;
         if (requestedProvider && isProviderConfigured(requestedProvider)) {
           primaryProvider = requestedProvider;
         } else if (legacyPrimaryProvider !== 'none' && isProviderConfigured(legacyPrimaryProvider)) {
           primaryProvider = legacyPrimaryProvider;
         } else {
-          primaryProvider = configuredProviders[0] || 'none';
+          primaryProvider = configuredProviders[0] ?? null;
         }
 
-        if (primaryProvider === 'none') {
+        if (!primaryProvider) {
           throw new Error(
             'No AI provider API key is configured. Add at least one provider key: GEMINI_API_KEY, OPENROUTER_API_KEY, GROQ_API_KEY, NVIDIA_API_KEY, OPENAI_API_KEY, or ALIBABA_CLOUD_API_KEY.'
           );
