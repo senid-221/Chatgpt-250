@@ -53,6 +53,9 @@ interface SidebarProps {
   onShareConversation: (id: string) => void;
   onOpenSettings: (tab?: 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts' | 'models' | 'providers') => void;
   hydrated?: boolean;
+  googleUser?: { name: string; email: string; picture: string | null } | null;
+  onGoogleSignIn: () => void;
+  onGoogleSignOut: () => void;
 }
 
 export default function Sidebar({
@@ -80,6 +83,9 @@ export default function Sidebar({
   onShareConversation,
   onOpenSettings,
   hydrated = true,
+  googleUser = null,
+  onGoogleSignIn,
+  onGoogleSignOut,
 }: SidebarProps) {
   const [menuOpenForId, setMenuOpenForId] = useState<string | null>(null);
   const [moveSubmenuId, setMoveSubmenuId] = useState<string | null>(null);
@@ -187,11 +193,11 @@ export default function Sidebar({
         {/* Google sign-in area pinned at the bottom */}
         <div ref={profileRef} className="relative border-t border-[#EBEBEB] dark:border-[#262626] p-2 shrink-0">
           {profileMenuOpen && <div role="menu" className="absolute bottom-14 left-2 right-2 z-50 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#2F2F2F] shadow-xl py-1.5 text-sm text-[#0D0D0D] dark:text-[#ECECEC]">
-            <div className="px-3 py-2 border-b border-[#F0F0F0] dark:border-[#3E3E3E]"><div className="font-medium truncate">{settings.userName}</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{settings.userEmail}</div></div>
-            <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onOpenSettings('general'); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Settings className="w-4 h-4" /> Settings</button>
+            <div className="px-3 py-2 border-b border-[#F0F0F0] dark:border-[#3E3E3E]"><div className="font-medium truncate">{googleUser?.name || settings.userName}</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{googleUser?.email || settings.userEmail || 'Not signed in'}</div></div>
+            <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onOpenSettings('general'); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left"><Settings className="w-4 h-4" /> Settings</button>{googleUser ? <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onGoogleSignOut(); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left">Sign out of Google</button> : <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onGoogleSignIn(); }} className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-[#F4F4F4] text-left">Continue with Google</button>}
           </div>}
-          <button type="button" onClick={() => setProfileMenuOpen((v) => !v)} className="w-full flex items-center justify-between gap-2.5 px-2 py-2 rounded-xl hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors text-left" aria-label="Google sign-in and account menu">
-            <div className="flex items-center gap-2.5 min-w-0"><div className="w-8 h-8 rounded-full bg-[#4285F4] text-white text-xs font-semibold flex items-center justify-center shrink-0">G</div><div className="min-w-0"><div className="text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] truncate">Google sign-in</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{settings.userEmail || settings.plan}</div></div></div>
+          <button type="button" onClick={() => setProfileMenuOpen((v) => !v)} className="w-full flex items-center justify-between gap-2.5 px-2 py-2 rounded-xl hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A] transition-colors text-left" aria-label="Google account menu">
+            <div className="flex items-center gap-2.5 min-w-0"><div className="w-8 h-8 rounded-full bg-[#4285F4] text-white text-xs font-semibold flex items-center justify-center shrink-0 overflow-hidden">{googleUser?.picture ? <img src={googleUser.picture} alt="" className="w-full h-full object-cover" /> : 'G'}</div><div className="min-w-0"><div className="text-sm font-medium text-[#0D0D0D] dark:text-[#ECECEC] truncate">{googleUser ? googleUser.name : 'Google sign-in'}</div><div className="text-xs text-[#737373] dark:text-[#9B9B9B] truncate">{googleUser?.email || 'Sign in to your account'}</div></div></div>
           </button>
         </div>
       </aside>
