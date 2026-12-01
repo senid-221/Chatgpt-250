@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight, CheckCircle2, ChevronDown, Clipboard, Code2, FileCode2, FolderTree, Loader2, Play, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CheckCircle2, Clipboard, Code2, FileCode2, FolderTree, Loader2, Play, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
 
 type Plan = {
   title: string; description: string;
