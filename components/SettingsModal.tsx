@@ -194,10 +194,12 @@ export default function SettingsModal({
                 {providerOptions.map((provider) => (
                   <div key={provider.id} className="rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] p-3 space-y-2">
                     <div className="flex items-center justify-between"><span className="font-medium">{provider.name}</span><span className={`text-xs ${provider.configured ? 'text-green-600' : 'text-[#888]'}`}>{provider.configured ? 'Configured' : 'Not configured'}</span></div>
-                    {provider.configured && <select aria-label={`Choose ${provider.name} model`} value={selectedProvider === provider.id ? (selectedProviderModel || provider.defaultModel) : ''} onChange={(ev) => onSelectProvider(provider.id, ev.target.value)} className="w-full rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-transparent px-3 py-2">
-                      <option value="" disabled>Select provider</option>
-                      {(provider.models.length ? provider.models : [{id:provider.defaultModel}]).map((model) => <option key={model.id} value={model.id}>{model.name || model.id}</option>)}
-                    </select>}
+                    {provider.configured && <div className="space-y-2">
+                      <button type="button" onClick={() => onSelectProvider(provider.id, selectedProvider === provider.id ? (selectedProviderModel || provider.defaultModel) : provider.defaultModel)} className="rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] px-3 py-1.5 text-xs hover:bg-[#F4F4F4] dark:hover:bg-[#2A2A2A]">{selectedProvider === provider.id ? 'Selected provider' : 'Use this provider'}</button>
+                      <select aria-label={`Choose ${provider.name} model`} value={selectedProvider === provider.id ? (selectedProviderModel || provider.defaultModel) : provider.defaultModel} onChange={(ev) => onSelectProvider(provider.id, ev.target.value)} className="w-full rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-transparent px-3 py-2">
+                        {(provider.models.length ? provider.models : [{id:provider.defaultModel}]).map((model) => <option key={model.id} value={model.id}>{model.name || model.id}</option>)}
+                      </select>
+                    </div>}
                   </div>
                 ))}
               </section>
