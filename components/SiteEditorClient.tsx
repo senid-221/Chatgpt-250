@@ -608,7 +608,6 @@ export default function SiteEditorClient({
             </div>}
 
             </div>
-          </div>
         </section>
 
         {/* Right: Live Sandboxed Preview */}
