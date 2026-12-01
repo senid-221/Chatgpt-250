@@ -12,6 +12,9 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Store,
+  Package,
+  FileCheck2,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -28,6 +31,26 @@ interface AccessRequestItem {
   status: 'pending' | 'provisioned';
   createdAt: number;
 }
+
+type MarketplaceProfileReview = {
+  profile_id: string; category_id: string; display_name: string; business_name?: string | null;
+  email: string; phone: string; whatsapp: string; district?: string | null; sector?: string | null;
+  profile_photo_url?: string | null; verification_status?: string; created_at: number | string;
+};
+type MarketplaceListingReview = {
+  listing_id: string; profile_id: string; category_id: string; listing_kind: string;
+  title: string; description?: string | null; price_frw?: number | string | null;
+  created_at: number | string; display_name: string; email: string;
+};
+type MarketplaceCredentialReview = {
+  credential_id: string; profile_id: string; credential_type: string; issuer?: string | null;
+  credential_number?: string | null; document_url: string; created_at: number | string;
+};
+type MarketplacePendingData = {
+  profiles: MarketplaceProfileReview[];
+  listings: MarketplaceListingReview[];
+  credentials: MarketplaceCredentialReview[];
+};
 
 interface IssuedCredentialNotice {
   userId: string;
@@ -67,6 +90,11 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked'>('all');
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [marketplacePending, setMarketplacePending] = useState<MarketplacePendingData>({ profiles: [], listings: [], credentials: [] });
+  const [marketplaceLoading, setMarketplaceLoading] = useState(false);
+  const [marketplaceError, setMarketplaceError] = useState<string | null>(null);
+  const [marketplaceNotice, setMarketplaceNotice] = useState<string | null>(null);
+  const [busyModerationId, setBusyModerationId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -301,6 +329,73 @@ export default function AdminDashboard() {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     await loadAdminData(adminToken);
+  };
+
+  const loadMarketplaceModeration = useCallback(async (token: string) => {
+    setMarketplaceLoading(true);
+    setMarketplaceError(null);
+    try {
+      const response = await fetch('/api/admin/marketplace', {
+        headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({})) as MarketplacePendingData & { error?: string };
+      if (response.status === 401) {
+        window.sessionStorage.removeItem('hoziana_admin_token');
+        setAdminToken(null);
+        return;
+      }
+      if (!response.ok) {
+        setMarketplaceError(data.error || 'Could not load Marketplace moderation queue.');
+        return;
+      }
+      setMarketplacePending({
+        profiles: Array.isArray(data.profiles) ? data.profiles : [],
+        listings: Array.isArray(data.listings) ? data.listings : [],
+        credentials: Array.isArray(data.credentials) ? data.credentials : [],
+      });
+    } catch {
+      setMarketplaceError('Unable to load Marketplace moderation queue.');
+    } finally {
+      setMarketplaceLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!adminToken) {
+      setMarketplacePending({ profiles: [], listings: [], credentials: [] });
+      return;
+    }
+    void loadMarketplaceModeration(adminToken);
+  }, [adminToken, loadMarketplaceModeration]);
+
+  const handleMarketplaceModeration = async (
+    type: 'profile' | 'listing' | 'credential',
+    id: string,
+    action: 'approve' | 'reject' | 'suspend',
+  ) => {
+    if (!adminToken) return;
+    const key = type + ':' + id;
+    setBusyModerationId(key);
+    setMarketplaceError(null);
+    setMarketplaceNotice(null);
+    try {
+      const response = await fetch('/api/admin/marketplace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken },
+        body: JSON.stringify({ type, id, action }),
+      });
+      const data = await response.json().catch(() => ({})) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        setMarketplaceError(data.error || 'Marketplace moderation action failed.');
+        return;
+      }
+      setMarketplaceNotice(type + ' ' + (action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'suspended') + ' successfully.');
+      await loadMarketplaceModeration(adminToken);
+    } catch {
+      setMarketplaceError('Network error while updating Marketplace moderation.');
+    } finally {
+      setBusyModerationId(null);
+    }
   };
 
   const filteredSubscribers = useMemo(() => {
@@ -761,6 +856,88 @@ export default function AdminDashboard() {
             )}
           </section>
         </div>
+
+        {/* Marketplace Moderation */}
+        <section id="marketplace-moderation" className="rounded-2xl border border-[#E5E5E5] dark:border-[#2F2F2F] bg-white dark:bg-[#212121] p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Store className="w-4 h-4 text-[#16A34A]" />
+              <div>
+                <h2 className="text-base font-semibold">Marketplace Moderation</h2>
+                <p className="text-xs text-[#737373]">Review seller profiles, products, services and submitted credentials.</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => adminToken && void loadMarketplaceModeration(adminToken)} disabled={marketplaceLoading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs disabled:opacity-60">
+              <RefreshCw className={'w-3.5 h-3.5 ' + (marketplaceLoading ? 'animate-spin' : '')} /> Refresh queue
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl bg-[#F7F7F7] dark:bg-[#292929] p-3"><div className="text-xs text-[#737373]">Seller profiles</div><div className="text-xl font-semibold">{marketplacePending.profiles.length}</div></div>
+            <div className="rounded-xl bg-[#F7F7F7] dark:bg-[#292929] p-3"><div className="text-xs text-[#737373]">Products / services</div><div className="text-xl font-semibold">{marketplacePending.listings.length}</div></div>
+            <div className="rounded-xl bg-[#F7F7F7] dark:bg-[#292929] p-3"><div className="text-xs text-[#737373]">Credentials</div><div className="text-xl font-semibold">{marketplacePending.credentials.length}</div></div>
+          </div>
+          {marketplaceError && <div role="alert" className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">{marketplaceError}</div>}
+          {marketplaceNotice && <div role="status" className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm text-[#166534]">{marketplaceNotice}</div>}
+          {marketplaceLoading && <div className="flex items-center gap-2 text-xs text-[#737373]"><Loader2 className="w-4 h-4 animate-spin" /> Loading moderation queue...</div>}
+
+          <div className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Users className="w-4 h-4" /> Seller profiles awaiting review</h3>
+            {marketplacePending.profiles.length === 0 ? <p className="rounded-xl bg-[#F7F7F7] p-4 text-xs text-[#737373]">No seller profiles pending review.</p> : marketplacePending.profiles.map((p) => {
+              const key = 'profile:' + p.profile_id, busy = busyModerationId === key;
+              return <article key={p.profile_id} className="rounded-xl border border-[#E5E5E5] dark:border-[#383838] p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0">
+                  <div className="font-semibold text-sm">{p.display_name}{p.business_name ? ' · ' + p.business_name : ''}</div>
+                  <div className="text-xs text-[#737373] break-all">{p.email} · {p.phone} · WhatsApp {p.whatsapp}</div>
+                  <div className="text-xs text-[#737373]">{[p.district, p.sector].filter(Boolean).join(', ') || 'Location not provided'} · Verification: {p.verification_status || 'pending'}</div>
+                </div><span className="text-[11px] text-[#737373]">{new Date(Number(p.created_at)).toLocaleDateString()}</span></div>
+                {p.profile_photo_url && <a href={p.profile_photo_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">View profile photo</a>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('profile', p.profile_id, 'approve')} className="rounded-lg bg-[#15803D] px-3 py-2 text-xs font-medium text-white disabled:opacity-50">Approve seller</button>
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('profile', p.profile_id, 'reject')} className="rounded-lg border border-[#DC2626] px-3 py-2 text-xs text-[#DC2626] disabled:opacity-50">Reject</button>
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('profile', p.profile_id, 'suspend')} className="rounded-lg border border-[#D97706] px-3 py-2 text-xs text-[#D97706] disabled:opacity-50">Suspend</button>
+                  {busy && <Loader2 className="h-4 w-4 animate-spin self-center" />}
+                </div>
+              </article>;
+            })}
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Package className="w-4 h-4" /> Products and services awaiting review</h3>
+            {marketplacePending.listings.length === 0 ? <p className="rounded-xl bg-[#F7F7F7] p-4 text-xs text-[#737373]">No products or services pending review.</p> : marketplacePending.listings.map((item) => {
+              const key = 'listing:' + item.listing_id, busy = busyModerationId === key;
+              return <article key={item.listing_id} className="rounded-xl border border-[#E5E5E5] dark:border-[#383838] p-4 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0">
+                  <div className="font-semibold text-sm">{item.title}</div>
+                  <div className="text-xs text-[#737373]">{item.listing_kind} · Seller: {item.display_name} ({item.email})</div>
+                  {item.description && <p className="mt-1 text-xs text-[#5D5D5D] whitespace-pre-wrap">{item.description}</p>}
+                  {item.price_frw != null && <div className="mt-1 text-xs font-medium">{Number(item.price_frw).toLocaleString()} FRW</div>}
+                </div><span className="text-[11px] text-[#737373]">{new Date(Number(item.created_at)).toLocaleDateString()}</span></div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('listing', item.listing_id, 'approve')} className="rounded-lg bg-[#15803D] px-3 py-2 text-xs font-medium text-white disabled:opacity-50">Approve &amp; publish</button>
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('listing', item.listing_id, 'reject')} className="rounded-lg border border-[#DC2626] px-3 py-2 text-xs text-[#DC2626] disabled:opacity-50">Reject</button>
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('listing', item.listing_id, 'suspend')} className="rounded-lg border border-[#D97706] px-3 py-2 text-xs text-[#D97706] disabled:opacity-50">Suspend / archive</button>
+                  {busy && <Loader2 className="h-4 w-4 animate-spin self-center" />}
+                </div>
+              </article>;
+            })}
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><FileCheck2 className="w-4 h-4" /> Seller credentials awaiting review</h3>
+            {marketplacePending.credentials.length === 0 ? <p className="rounded-xl bg-[#F7F7F7] p-4 text-xs text-[#737373]">No credentials pending review.</p> : marketplacePending.credentials.map((item) => {
+              const key = 'credential:' + item.credential_id, busy = busyModerationId === key;
+              return <article key={item.credential_id} className="rounded-xl border border-[#E5E5E5] dark:border-[#383838] p-4 space-y-3">
+                <div><div className="font-semibold text-sm">{item.credential_type}</div><div className="text-xs text-[#737373]">{item.issuer || 'Issuer not specified'} · {item.credential_number || 'No reference number'}</div><div className="text-[11px] text-[#737373]">{new Date(Number(item.created_at)).toLocaleDateString()}</div></div>
+                <a href={item.document_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">Open submitted document ↗</a>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('credential', item.credential_id, 'approve')} className="rounded-lg bg-[#15803D] px-3 py-2 text-xs font-medium text-white disabled:opacity-50">Verify credential</button>
+                  <button type="button" disabled={busy} onClick={() => void handleMarketplaceModeration('credential', item.credential_id, 'reject')} className="rounded-lg border border-[#DC2626] px-3 py-2 text-xs text-[#DC2626] disabled:opacity-50">Reject credential</button>
+                  {busy && <Loader2 className="h-4 w-4 animate-spin self-center" />}
+                </div>
+              </article>;
+            })}
+          </div>
+        </section>
 
         {/* Subscribers Table */}
         <section
