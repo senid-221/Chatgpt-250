@@ -31,6 +31,7 @@ import {
 import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { resolveRequestOrigin } from '@/lib/sites-store-server';
+import { searchMarketplace } from '@/lib/neon-marketplace-store';
 import {
   CompatibleProviderId,
   getCompatibleProviderConfig,
@@ -639,7 +640,7 @@ export async function POST(req: NextRequest) {
         );
         const aitmplSkillContext = await buildAitmplSkillContext(latestUserMsg);
         let marketplaceContext = '';
-        const marketplaceIntent = /\b(buy|sell|price|shop|market|vendor|seller|product|service|find|where|available|barber|lawyer|technician|veterinarian|vet|medicine|mobile money|agent|surveyor)\b|\b(igiciro|kugura|kugurisha|isoko|umucuruzi|ibicuruzwa|serivisi|shaka|ndashaka|he|amatungo|umuti|umuveterineri|umwogoshi|umwavoka|umupimabutaka|umutekinisiye|agent)\b/i.test(latestUserMsg);
+        const marketplaceIntent = /\\b(buy|sell|price|shop|market|vendor|seller|product|service|barber|lawyer|technician|veterinarian|vet|medicine|mobile money|agent|surveyor)\\b|\\b(igiciro|kugura|kugurisha|isoko|umucuruzi|ibicuruzwa|serivisi|amatungo|umuti|umuveterineri|umwogoshi|umwavoka|umupimabutaka|umutekinisiye|agent)\\b/i.test(latestUserMsg);
         if (marketplaceIntent) {
           try {
             const matches = await searchMarketplace(latestUserMsg, { limit: 8 });
