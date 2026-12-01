@@ -597,7 +597,7 @@ export async function POST(req: NextRequest) {
         const requestedProviderAccepted = Boolean(
           requestedProvider && isProviderConfigured(requestedProvider)
         );
-        const imageGenerationRequest = /\b(generate|create|make|draw|design)\b.{0,60}\b(image|picture|photo|illustration|artwork)\b|\b(image|picture|photo)\s+generation\b/i.test(latestUserMsg);
+        const imageGenerationRequest = /\b(generate|create|make|draw|design|kora|nkore|unkorere|nyikorere|shushanya|tegura)\b.{0,60}\b(image|picture|photo|illustration|artwork|ifoto|amafoto|ishusho|amashusho)\b|\b(image|picture|photo)\s+generation\b/i.test(latestUserMsg);
         if (imageGenerationRequest && availability.geminiConfigured) {
           primaryProvider = 'gemini';
         } else if (requestedProviderAccepted && requestedProvider && requestedProvider !== 'gemini') {
