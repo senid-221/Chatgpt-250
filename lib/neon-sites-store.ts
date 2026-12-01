@@ -276,12 +276,26 @@ export async function neonUpdateGeneratedSite(input: {
   let files: WorkspaceFile[];
   try { files = input.files ? normalizeWorkspaceFiles(input.files) : (existingSite.files || defaultWorkspaceFiles(existing.html, existing.css, existingSite.js)); }
   catch (error) { return { ok: false, code: 400, error: error instanceof Error ? error.message : 'Invalid workspace files.' }; }
-  const htmlFile = files.find((file) => /(^|\\/)index\\.html?$/i.test(file.path)) || files.find((file) => /\\.html?$/i.test(file.path));
-  const cssFile = files.find((file) => /(^|\\/)styles?\\.css$/i.test(file.path)) || files.find((file) => /\\.css$/i.test(file.path));
-  const jsFile = files.find((file) => /(^|\\/)script\\.js$/i.test(file.path)) || files.find((file) => /\\.js$/i.test(file.path));
+  const htmlFile = files.find((file) => /(^|\/)index\.html?$/i.test(file.path)) || files.find((file) => /\.html?$/i.test(file.path));
+  const cssFile = files.find((file) => /(^|\/)styles?\.css$/i.test(file.path)) || files.find((file) => /\.css$/i.test(file.path));
+  const jsFile = files.find((file) => /(^|\/)script\.js$/i.test(file.path)) || files.find((file) => /\.js$/i.test(file.path));
   const html = input.files ? (htmlFile?.content || '') : (input.html !== undefined ? input.html : existing.html);
   const css = input.files ? (cssFile?.content || '') : (input.css !== undefined ? input.css : existing.css);
   const js = input.files ? (jsFile?.content || '') : (input.js !== undefined ? input.js : existingSite.js);
+  if (!input.files) {
+    if (input.html !== undefined) {
+      const index = files.findIndex((file) => /\\.html?$/i.test(file.path));
+      if (index >= 0) files[index] = { ...files[index], content: html }; else files.push({ path: 'index.html', content: html });
+    }
+    if (input.css !== undefined) {
+      const index = files.findIndex((file) => /\\.css$/i.test(file.path));
+      if (index >= 0) files[index] = { ...files[index], content: css }; else files.push({ path: 'styles.css', content: css });
+    }
+    if (input.js !== undefined) {
+      const index = files.findIndex((file) => /\\.js$/i.test(file.path));
+      if (index >= 0) files[index] = { ...files[index], content: js }; else files.push({ path: 'script.js', content: js });
+    }
+  }
   const history = Array.isArray(input.history) ? input.history.slice(0, 20) : (existingSite.history || []);
   if (!html.trim()) return { ok: false, code: 400, error: 'HTML content cannot be empty.' };
   if (html.length > MAX_HTML_CHARS || css.length > MAX_CSS_CHARS || js.length > MAX_JS_CHARS) return { ok: false, code: 400, error: 'Website files exceed maximum allowed size.' };
