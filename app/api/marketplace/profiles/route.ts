@@ -7,6 +7,7 @@ export async function POST(req:NextRequest){
   if(!user) return NextResponse.json({error:'Banza winjire ukoresheje Google kugira ngo wiyandikishe.'},{status:401});
   let body:Record<string,unknown>;
   try{body=await req.json();}catch{return NextResponse.json({error:'JSON request ntiyemewe.'},{status:400});}
+  if(!body || typeof body!=='object' || Array.isArray(body))return NextResponse.json({error:'Amakuru yoherejwe ntiyemewe.'},{status:400});
   try{
     const result=await createMarketplaceProfile(body as never,user.email);
     return NextResponse.json(result,result.ok?{status:201}:{status:400});
