@@ -86,7 +86,7 @@ export default function SiteTemplateGallery() {
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#b8edca]"><Sparkles className="h-3.5 w-3.5"/> AI Website Studio</span>
             <h1 className="mt-5 text-4xl font-black leading-[1.03] tracking-[-.055em] sm:text-6xl">Start with a template.<br/><span className="text-[#83d9a3]">Make it yours.</span></h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-base">Hitamo design, urebe preview ako kanya, uyifungure muri code editor uhindure HTML, CSS na JavaScript, cyangwa usabe AI kuyinoza.</p>
-            <div className="mt-7 flex flex-wrap gap-3"><Link href="/" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-bold text-[#123b27] hover:bg-[#e7f8ed]"><Sparkles className="h-4 w-4"/> Build with AI</Link><span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-xs font-semibold text-white/80"><Eye className="h-4 w-4"/> Live responsive previews</span></div>
+            <div className="mt-7 flex flex-wrap gap-3"><Link href="/sites/planner" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-xs font-bold text-[#123b27] hover:bg-[#e7f8ed]"><Sparkles className="h-4 w-4"/> Plan a project with AI</Link><span className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-xs font-semibold text-white/80"><Eye className="h-4 w-4"/> Live responsive previews</span></div>
           </div>
         </section>
 
