@@ -40,18 +40,6 @@ interface SiteEditorClientProps {
   editorPath: string;
 }
 
-type EditorFileTab = 'html' | 'css' | 'js';
-
-interface EditorVersion {
-  id: number;
-  label: string;
-  createdAt: number;
-  title: string;
-  html: string;
-  css: string;
-  js: string;
-}
-
 function buildClientPreviewDoc(title: string, html: string, css: string, js: string): string {
   const rawHtml = html.trim();
   const trimmedCss = css.trim();
@@ -106,11 +94,8 @@ export default function SiteEditorClient({
   const [html, setHtml] = useState(initialHtml);
   const [css, setCss] = useState(initialCss);
   const [js, setJs] = useState(initialJs);
-  const [activeTab, setActiveTab] = useState<EditorFileTab>('html');
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [frameKey, setFrameKey] = useState(0);
-  const [versions, setVersions] = useState<EditorVersion[]>([]);
-  const [selectedVersionId, setSelectedVersionId] = useState('');
   const [files, setFiles] = useState<WorkspaceFile[]>(initialFiles?.length ? initialFiles : [{ path: 'index.html', content: initialHtml }, { path: 'styles.css', content: initialCss }, { path: 'script.js', content: initialJs }]);
   const [activeFilePath, setActiveFilePath] = useState('index.html');
   const [projectHistory, setProjectHistory] = useState<WorkspaceHistoryEntry[]>(initialHistory || []);
@@ -484,42 +469,33 @@ export default function SiteEditorClient({
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2">
         {/* Left: Multi-file Code Editor + AI Edit prompt */}
         <section className="flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FFFFFF] dark:bg-[#191919]">
-          <div className="h-10 px-3 border-b border-[#E5E5E5] dark:border-[#2F2F2F] flex items-center justify-between gap-2 bg-[#FAFAFA] dark:bg-[#212121]">
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'html', label: 'index.html' },
-                  { id: 'css', label: 'styles.css' },
-                  { id: 'js', label: 'script.js' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1 rounded-md text-xs font-mono transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-white dark:bg-[#2F2F2F] text-[#0D0D0D] dark:text-white font-semibold border border-[#E5E5E5] dark:border-[#3F3F3F]'
-                      : 'text-[#6B6B6B] dark:text-[#A3A3A3] hover:text-[#0D0D0D] dark:hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+          <div className="flex min-h-0 flex-1">
+            <aside className="w-40 shrink-0 overflow-y-auto border-r border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#F8FAF8] dark:bg-[#202520] p-2">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#68766d] dark:text-[#B5C3B8]"><Folder className="h-3 w-3" /> Files ({files.length})</span>
+                <button type="button" onClick={addWorkspaceFile} title="Create file" aria-label="Create file" className="rounded-md p-1 text-[#23804a] hover:bg-[#e7f3e9] dark:hover:bg-[#293d2e]"><FilePlus2 className="h-4 w-4" /></button>
+              </div>
+              <div className="space-y-1">
+                {files.map((file) => (
+                  <button key={file.path} type="button" onClick={() => setActiveFilePath(file.path)} title={file.path} className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[10px] font-medium transition ${activeFilePath === file.path ? 'bg-[#e4f2e7] text-[#176b3a] dark:bg-[#294331] dark:text-[#a9e5bc]' : 'text-[#657168] hover:bg-[#edf2ed] dark:text-[#C1CBC3] dark:hover:bg-[#2a302b]'}`}>
+                    <Code2 className="h-3 w-3 shrink-0" /><span className="truncate">{file.path.split('/').pop()}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex gap-1 border-t border-[#e1e8e2] pt-2 dark:border-[#394139]">
+                <button type="button" onClick={renameWorkspaceFile} disabled={!activeFile} title="Rename selected file" className="rounded-md p-1.5 text-[#68766d] hover:bg-[#e7eee8] disabled:opacity-30 dark:hover:bg-[#303a31]"><Pencil className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={deleteWorkspaceFile} disabled={!activeFile} title="Delete selected file" className="rounded-md p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-30 dark:hover:bg-red-950/30"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+              <p className="mt-3 break-words text-[9px] leading-4 text-[#89958d]">Up to 30 files · 100 KB each</p>
+            </aside>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#E5E5E5] bg-[#FAFAFA] px-3 dark:border-[#2F2F2F] dark:bg-[#212121]">
+                <div className="flex min-w-0 items-center gap-2"><Code2 className="h-3.5 w-3.5 shrink-0 text-[#168344]" /><span className="truncate font-mono text-[11px] font-semibold">{activeFile?.path || 'No file selected'}</span></div>
+                <span className="shrink-0 text-[10px] font-mono text-[#737373]">{currentCode.length.toLocaleString()} chars</span>
+              </div>
+              <textarea value={currentCode} onChange={(event) => handleCodeChange(event.target.value)} spellCheck={false} data-testid="site-editor-code-textarea" aria-label={`${activeFile?.path || 'Project'} source code`} className="min-h-[280px] w-full flex-1 resize-none bg-white p-4 font-mono text-xs leading-6 text-[#0D0D0D] focus:outline-none dark:bg-[#191919] dark:text-[#ECECEC]" />
             </div>
-            <span className="text-[11px] font-mono text-[#737373] dark:text-[#9B9B9B]">
-              {currentCode.length.toLocaleString()} chars
-            </span>
           </div>
-
-          <textarea
-            value={currentCode}
-            onChange={(e) => handleCodeChange(e.target.value)}
-            spellCheck={false}
-            data-testid="site-editor-code-textarea"
-            aria-label={`${activeTab.toUpperCase()} source code`}
-            className="flex-1 w-full resize-none p-4 font-mono text-xs leading-6 bg-[#FFFFFF] dark:bg-[#191919] text-[#0D0D0D] dark:text-[#ECECEC] focus:outline-none"
-          />
 
           <div className="border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -551,31 +527,29 @@ export default function SiteEditorClient({
                 <span>{aiEditing ? 'Working…' : 'Run agent'}</span>
               </button>
             </form>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-[10px] font-semibold text-[#737373] dark:text-[#A3A3A3]">Session history</span>
-                <select
-                  value={selectedVersionId}
-                  onChange={(event) => restoreEditorVersion(event.target.value)}
-                  aria-label="Restore an editor version"
-                  className="min-w-0 max-w-[190px] rounded-md border border-[#E5E5E5] dark:border-[#3A3A3A] bg-white dark:bg-[#191919] px-2 py-1.5 text-[10px] text-[#555] dark:text-[#DDD]"
-                >
-                  <option value="">Choose a saved version ({versions.length}/20)</option>
-                  {versions.map((version) => (
-                    <option key={version.id} value={String(version.id)}>
-                      {version.label} · {new Date(version.createdAt).toLocaleTimeString()}
-                    </option>
-                  ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex min-w-0 items-center gap-2">
+                <History className="h-3.5 w-3.5 text-[#23804a]" />
+                <span className="text-[10px] font-semibold text-[#737373] dark:text-[#A3A3A3]">Project history</span>
+                <select value="" onChange={(event) => restoreProjectVersion(event.target.value)} aria-label="Restore a saved project version" className="min-w-0 max-w-[210px] rounded-md border border-[#E5E5E5] bg-white px-2 py-1.5 text-[10px] text-[#555] dark:border-[#3A3A3A] dark:bg-[#191919] dark:text-[#DDD]">
+                  <option value="">Restore version ({projectHistory.length}/20)</option>
+                  {projectHistory.map((version) => <option key={version.id} value={version.id}>{version.label} · {new Date(version.createdAt).toLocaleString()}</option>)}
                 </select>
               </div>
-              <button
-                type="button"
-                onClick={saveEditorVersion}
-                className="shrink-0 rounded-md border border-[#DCE6DF] dark:border-[#3A3A3A] bg-white dark:bg-[#191919] px-2.5 py-1.5 text-[10px] font-semibold text-[#15803D] hover:border-[#16A34A]"
-                title="Save a restore point for this editing session"
-              >
-                Save version
-              </button>
+              <button type="button" onClick={saveEditorVersion} className="shrink-0 rounded-md border border-[#DCE6DF] bg-white px-2.5 py-1.5 text-[10px] font-semibold text-[#15803D] hover:border-[#16A34A] dark:border-[#3A3A3A] dark:bg-[#191919]">Save version</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#e2e9e3] pt-2 dark:border-[#343b35]">
+              <Bug className="h-3.5 w-3.5 text-[#b36b20]" />
+              <input value={debugPrompt} onChange={(event) => setDebugPrompt(event.target.value)} placeholder="Describe a bug or ask for a full project audit…" className="min-w-[140px] flex-1 rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-[10px] dark:border-[#3A3A3A] dark:bg-[#171717]" />
+              <button type="button" onClick={() => void runAiDebug()} disabled={debugging || !debugPrompt.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#8a4b16] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50">{debugging ? <Loader2 className="h-3 w-3 animate-spin" /> : <Bug className="h-3 w-3" />}{debugging ? 'Checking…' : 'AI Debug'}</button>
+            </div>
+            {debugReport && <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-[#eadcc9] bg-[#fffaf2] p-3 text-[#5d4936] dark:border-[#58452e] dark:bg-[#2a241b] dark:text-[#ead6bd]">
+              <div className="flex items-start justify-between gap-2"><strong className="text-[11px]">{debugReport.summary}</strong><span className="shrink-0 text-[9px] font-bold uppercase">{debugReport.severity}</span></div>
+              {debugReport.findings.map((finding, index) => <div key={index} className="border-t border-[#eadcc9] pt-2 text-[10px] leading-4 dark:border-[#58452e]"><strong>{finding.title}</strong><span className="ml-2 text-[9px] opacity-70">{finding.file}{finding.line ? `:${finding.line}` : ''}</span><p className="mt-1">{finding.explanation}</p><p className="mt-1 opacity-80">Fix: {finding.fix}</p></div>)}
+              {debugReport.tests.length > 0 && <p className="text-[9px]">Suggested tests: {debugReport.tests.join(' · ')}</p>}
+              {debugReport.fixedFiles?.length ? <button type="button" onClick={applyDebugFixes} className="rounded-md bg-[#176b3a] px-3 py-1.5 text-[10px] font-bold text-white">Apply AI fixes to editor</button> : <p className="text-[9px] opacity-70">No automatic patch supplied. Review the findings above.</p>}
+            </div>}
+
             </div>
           </div>
         </section>
