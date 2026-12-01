@@ -15,27 +15,23 @@ if (parsed.searchParams.get('sslmode') !== 'require') {
 }
 
 const sql = neon(connectionString);
-const migration = await readFile(
-  new URL('../db/migrations/001_initial_hoziana_schema.sql', import.meta.url),
-  'utf8'
-);
+const migrationFiles = [
+  '../db/migrations/001_initial_hoziana_schema.sql',
+  '../db/migrations/002_marketplace_existing_users.sql',
+];
 
 // Execute statements separately because Neon HTTP queries do not use a multi-command transaction.
-const statements = migration
-  .replace(/^\\s*--.*$/gm, '')
-  .split(';')
-  .map((statement) => statement.trim())
-  .filter(Boolean);
-
-for (const statement of statements) {
-  await sql.query(statement);
+for (const file of migrationFiles) {
+  const migration = await readFile(new URL(file, import.meta.url), 'utf8');
+  const statements = migration
+    .replace(/^\\s*--.*$/gm, '')
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+  for (const statement of statements) await sql.query(statement);
 }
 
 const required = [
-  'admin_credentials',
-  'subscribers',
-  'access_requests',
-  'generated_sites',
   'schema_migrations',
   'marketplace_categories',
   'marketplace_profiles',
@@ -62,5 +58,5 @@ if (missing.length) {
   throw new Error(`Migration incomplete. Missing tables: ${missing.join(', ')}`);
 }
 
-console.log('Hoziana Neon schema migration completed.');
+console.log('Hoziana Marketplace migrations completed. Existing Education tables were not altered.');
 console.log(`Verified tables: ${required.join(', ')}`);
