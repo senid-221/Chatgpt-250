@@ -557,7 +557,7 @@ export async function POST(req: NextRequest) {
           reasonMode: body.reasonMode,
         });
 
-        const bearerToken = extractBearerToken(req.headers.get('authorization'));
+        const bearerToken = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
         const authenticatedSubscriber = await neonGetSubscriberFromSession(bearerToken);
 
         if (isTaskRequest && !authenticatedSubscriber) {

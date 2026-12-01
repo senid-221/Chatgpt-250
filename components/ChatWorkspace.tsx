@@ -199,7 +199,9 @@ export default function ChatWorkspace() {
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
-
+ feature/advanced-ai-image-backend
+  // Subscriber auth is restored from a device-scoped, HttpOnly cookie on every page load.
+=======
   const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
   const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
 
@@ -245,12 +247,35 @@ export default function ChatWorkspace() {
     }
   }, []);
 
-  // Subscriber authentication held strictly in JS/React memory (never localStorage)
+  // Subscriber authentication held strictly in JS/React memory (never localStorage) main
   const [subscriberSession, setSubscriberSession] = useState<{
     token: string;
     user: AuthenticatedSubscriber;
   } | null>(null);
   const [pendingUnlockNodeId, setPendingUnlockNodeId] = useState<string | null>(null);
+
+  // Restore the signed-in subscriber after refresh or when opening another tab.
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json() as Promise<{
+          authenticated?: boolean;
+          token?: string;
+          user?: AuthenticatedSubscriber;
+        }>;
+      })
+      .then((data) => {
+        if (!cancelled && data?.authenticated && data.token && data.user) {
+          setSubscriberSession({ token: data.token, user: data.user });
+        }
+      })
+      .catch(() => {
+        // A missing/expired cookie simply leaves the subscriber signed out.
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   // Hydrate from localStorage asynchronously once on mount
   useEffect(() => {
@@ -1370,6 +1395,7 @@ export default function ChatWorkspace() {
         onSignOut={() => {
           setSubscriberSession(null);
           setPendingUnlockNodeId(null);
+          void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
         }}
       />
     </div>
