@@ -24,7 +24,7 @@ export default async function SitePreviewPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  const site = getGeneratedSite(siteId);
+  const site = await neonGetGeneratedSite(siteId);
 
   if (!site) {
     return (
