@@ -6,9 +6,15 @@ export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const baseUrl = process.env.NEXTAUTH_URL;
-  if (!clientId || !baseUrl || !process.env.GOOGLE_CLIENT_SECRET || !process.env.NEXTAUTH_SECRET) {
-    return NextResponse.json({ error: 'Google sign-in is not configured on the server.' }, { status: 503 });
+  // NEXTAUTH_URL is preferred, but the active deployment origin is a safe
+  // fallback for deployments where that optional URL variable is not scoped.
+  const baseUrl = process.env.NEXTAUTH_URL || request.nextUrl.origin;
+
+  if (!clientId) {
+    return NextResponse.json(
+      { error: 'Google sign-in setup is incomplete: GOOGLE_CLIENT_ID is missing from the active Vercel environment.' },
+      { status: 503 },
+    );
   }
 
   const state = randomBytes(32).toString('base64url');
