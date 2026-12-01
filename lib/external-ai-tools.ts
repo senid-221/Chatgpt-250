@@ -1,5 +1,6 @@
 import { FunctionDeclaration, Type } from '@google/genai';
 import { createGeneratedSite, toSiteSummary } from './sites-store-server';
+import { neonCreateGeneratedSite, toNeonSiteSummary } from './neon-sites-store';
 import type { DatabaseSync } from 'node:sqlite';
 import { getConfiguredCompatibleProviders } from './ai-provider-registry';
 
@@ -485,7 +486,17 @@ export async function executeExternalAiTool(
     const css = typeof args?.css === 'string' ? args.css : '';
     const js = typeof args?.js === 'string' ? args.js : '';
 
-    const saved = createGeneratedSite(
+    const siteInput = {
+        ownerUserId,
+        title,
+        description,
+        html,
+        css,
+        js,
+        origin: options?.requestOrigin || '',
+      };
+    const saved = options?.sitesDbOverride
+      ? createGeneratedSite(
       {
         ownerUserId,
         title,
@@ -495,8 +506,9 @@ export async function executeExternalAiTool(
         js,
         origin: options?.requestOrigin || '',
       },
-      options?.sitesDbOverride
-    );
+      options.sitesDbOverride
+    )
+      : await neonCreateGeneratedSite(siteInput);
 
     if (!saved.ok) {
       return {
@@ -506,7 +518,7 @@ export async function executeExternalAiTool(
       };
     }
 
-    const summary = toSiteSummary(saved.site);
+    const summary = options?.sitesDbOverride ? toSiteSummary(saved.site) : toNeonSiteSummary(saved.site);
     return {
       ok: true,
       provider: 'system',
