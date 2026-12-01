@@ -16,10 +16,10 @@ function previewDocument(template: Template) {
   const js = template.js.trim();
   const style = css ? '<style>' + css + '</style>' : '';
   const script = js ? '<script>' + js.replace(/<\/script/gi, '<\\/script') + '<\/script>' : '';
-  if (/<html[\\s>]/i.test(html)) {
+  if (/<html/i.test(html)) {
     let doc = html;
-    doc = /<\\/head>/i.test(doc) ? doc.replace(/<\\/head>/i, style + '</head>') : style + doc;
-    doc = /<\\/body>/i.test(doc) ? doc.replace(/<\\/body>/i, script + '</body>') : doc + script;
+    doc = doc.includes('</head>') ? doc.replace('</head>', style + '</head>') : style + doc;
+    doc = doc.includes('</body>') ? doc.replace('</body>', script + '</body>') : doc + script;
     return doc;
   }
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + style + '</head><body>' + html + script + '</body></html>';
