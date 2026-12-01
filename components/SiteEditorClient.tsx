@@ -42,8 +42,8 @@ interface SiteEditorClientProps {
 
 function buildClientPreviewDoc(title: string, html: string, css: string, js: string, files: WorkspaceFile[] = []): string {
   const rawHtml = html.trim();
-  const extraCss = files.filter((file) => /\\.css$/i.test(file.path) && file.content !== css).map((file) => file.content).join('\n');
-  const extraJs = files.filter((file) => /\\.js$/i.test(file.path) && file.content !== js).map((file) => file.content).join('\n');
+  const extraCss = files.filter((file) => /\.css$/i.test(file.path) && file.content !== css).map((file) => file.content).join('\n');
+  const extraJs = files.filter((file) => /\.js$/i.test(file.path) && file.content !== js).map((file) => file.content).join('\n');
   const trimmedCss = [css.trim(), extraCss].filter(Boolean).join('\n');
   const trimmedJs = [extraJs, js.trim()].filter(Boolean).join('\n');
   const styleBlock = trimmedCss ? `<style>\n${trimmedCss}\n</style>` : '';
