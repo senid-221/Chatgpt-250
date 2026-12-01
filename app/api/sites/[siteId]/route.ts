@@ -56,7 +56,7 @@ export async function PUT(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to save changes.' },
@@ -121,7 +121,7 @@ export async function DELETE(
   context: { params: Promise<{ siteId: string }> }
 ) {
   const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
