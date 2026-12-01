@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
       name: profile.name || profile.email,
       picture: profile.picture || null,
     };
-    const response = NextResponse.redirect(new URL('/', baseUrl));
+    const response = NextResponse.redirect(new URL('/?subscriberSignIn=1', baseUrl));
     response.cookies.set(GOOGLE_SESSION_COOKIE, createGoogleSession(user), googleCookieOptions(60 * 60 * 24 * 14));
     response.cookies.set(GOOGLE_STATE_COOKIE, '', googleCookieOptions(0));
     return response;
