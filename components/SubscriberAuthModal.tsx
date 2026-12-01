@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, KeyRound, Loader2, LogOut, ShieldCheck, X } from 'lucide-react';
 import { AuthenticatedSubscriber } from '@/lib/types';
 
@@ -29,6 +29,39 @@ export default function SubscriberAuthModal({
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const [googleEligible, setGoogleEligible] = useState(false);
+  const [eligibilityError, setEligibilityError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !googleUser) {
+      setGoogleEligible(false);
+      setEligibilityError(null);
+      setEligibilityLoading(false);
+      return;
+    }
+    let active = true;
+    setEligibilityLoading(true);
+    setEligibilityError(null);
+    fetch('/api/auth/google/eligibility', { cache: 'no-store' })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.eligible) throw new Error(data.error || 'This Google email is not eligible for subscriber sign-in.');
+        if (active) setGoogleEligible(true);
+      })
+      .catch((cause) => {
+        if (active) {
+          setGoogleEligible(false);
+          setEligibilityError(cause instanceof Error ? cause.message : 'Unable to verify this Google account.');
+        }
+      })
+      .finally(() => {
+        if (active) setEligibilityLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, googleUser?.email]);
 
   if (!isOpen) return null;
 
@@ -170,6 +203,19 @@ export default function SubscriberAuthModal({
               <span>Sign in with Google</span>
             </button>
             <button type="button" onClick={onClose} className="w-full px-4 py-2 text-xs text-[#737373]">Cancel</button>
+          </div>
+        ) : eligibilityLoading ? (
+          <div className="p-8 flex items-center justify-center gap-3 text-sm text-[#5D5D5D] dark:text-[#B4B4B4]">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Checking your Google email and subscription...</span>
+          </div>
+        ) : !googleEligible ? (
+          <div className="p-6 space-y-4">
+            <div role="alert" className="rounded-xl border border-[#FCA5A5] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#2C1515] px-3.5 py-3 text-xs text-[#B91C1C] dark:text-[#FCA5A5]">
+              {eligibilityError || 'This Google account does not have an active paid subscriber account.'}
+            </div>
+            <div className="text-xs text-[#5D5D5D] dark:text-[#B4B4B4] break-all">Google email: {googleUser?.email}</div>
+            <button type="button" onClick={onClose} className="w-full px-4 py-2 rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] text-xs font-medium">Close</button>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4">
