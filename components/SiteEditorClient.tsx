@@ -294,9 +294,11 @@ export default function SiteEditorClient({
     if (!activeFile) return;
     const next = files.map((file) => file.path === activeFile.path ? { ...file, content: value } : file);
     setFiles(next);
-    if (/\.html?$/i.test(activeFile.path)) setHtml(value);
-    if (/\.css$/i.test(activeFile.path)) setCss(value);
+    const primaryHtml = files.find((file) => /(^|\/)index\.html?$/i.test(file.path)) || files.find((file) => /\.html?$/i.test(file.path));
+    const primaryCss = files.find((file) => /(^|\/)styles?\.css$/i.test(file.path)) || files.find((file) => /\.css$/i.test(file.path));
     const primaryScript = files.find((file) => /(^|\/)script\.js$/i.test(file.path)) || files.find((file) => /\.js$/i.test(file.path));
+    if (/\.html?$/i.test(activeFile.path) && primaryHtml?.path === activeFile.path) setHtml(value);
+    if (/\.css$/i.test(activeFile.path) && primaryCss?.path === activeFile.path) setCss(value);
     if (/\.js$/i.test(activeFile.path) && primaryScript?.path === activeFile.path) setJs(value);
   };
   const addWorkspaceFile = () => {
