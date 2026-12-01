@@ -15,6 +15,16 @@ if (parsed.searchParams.get('sslmode') !== 'require') {
 }
 
 const sql = neon(connectionString);
+const accountSchema = await sql`
+  SELECT COUNT(*)::int AS count
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'users'
+    AND column_name IN ('id', 'email', 'status')
+`;
+if (accountSchema[0]?.count !== 3) {
+  throw new Error('Expected public.users with id, email, and status columns. No migration was run.');
+}
 const migrationFiles = [
   '../db/migrations/001_initial_hoziana_schema.sql',
   '../db/migrations/002_marketplace_existing_users.sql',
@@ -24,7 +34,7 @@ const migrationFiles = [
 for (const file of migrationFiles) {
   const migration = await readFile(new URL(file, import.meta.url), 'utf8');
   const statements = migration
-    .replace(/^\\s*--.*$/gm, '')
+    .replace(/^\s*--.*$/gm, '')
     .split(';')
     .map((statement) => statement.trim())
     .filter(Boolean);
