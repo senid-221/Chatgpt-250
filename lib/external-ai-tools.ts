@@ -266,7 +266,7 @@ export function selectPrimaryChatProvider(params: {
 }): PrimaryChatProvider {
   const { availability, userText = '' } = params;
   // Gemini is reserved for explicit image generation requests only.
-  const imageGenerationRequest = /\b(generate|create|make|draw|design)\b.{0,60}\b(image|picture|photo|illustration|artwork)\b|\b(image|picture|photo)\s+generation\b/i.test(userText);
+  const imageGenerationRequest = /\b(generate|create|make|draw|design|kora|nkore|unkorere|nyikorere|shushanya|tegura)\b.{0,60}\b(image|picture|photo|illustration|artwork|ifoto|amafoto|ishusho|amashusho)\b|\b(image|picture|photo)\s+generation\b/i.test(userText);
   if (imageGenerationRequest && availability.geminiConfigured) return 'gemini';
   if (availability.openaiConfigured && availability.alibabaCloudConfigured) {
     return /\b(alibaba|dashscope|qwen)\b/i.test(userText) ? 'alibaba_cloud' : 'openai';
