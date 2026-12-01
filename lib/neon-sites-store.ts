@@ -284,15 +284,15 @@ export async function neonUpdateGeneratedSite(input: {
   const js = input.files ? (jsFile?.content || '') : (input.js !== undefined ? input.js : existingSite.js);
   if (!input.files) {
     if (input.html !== undefined) {
-      const index = files.findIndex((file) => /\\.html?$/i.test(file.path));
+      const index = files.findIndex((file) => /\.html?$/i.test(file.path));
       if (index >= 0) files[index] = { ...files[index], content: html }; else files.push({ path: 'index.html', content: html });
     }
     if (input.css !== undefined) {
-      const index = files.findIndex((file) => /\\.css$/i.test(file.path));
+      const index = files.findIndex((file) => /\.css$/i.test(file.path));
       if (index >= 0) files[index] = { ...files[index], content: css }; else files.push({ path: 'styles.css', content: css });
     }
     if (input.js !== undefined) {
-      const index = files.findIndex((file) => /\\.js$/i.test(file.path));
+      const index = files.findIndex((file) => /\.js$/i.test(file.path));
       if (index >= 0) files[index] = { ...files[index], content: js }; else files.push({ path: 'script.js', content: js });
     }
   }
