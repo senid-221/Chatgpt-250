@@ -22,7 +22,8 @@ export default function MarketplaceDiscovery() {
   const [kind, setKind] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);\n  const [pickedSellers, setPickedSellers] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [pickedSellers, setPickedSellers] = useState<string[]>([]);
   const [showPicks, setShowPicks] = useState(false);
   const [sharing, setSharing] = useState(false);
 
@@ -56,7 +57,8 @@ export default function MarketplaceDiscovery() {
   }, [load]);
 
   const pickedItems = useMemo(() => items.filter((item) => picked.includes(item.listingId) || pickedSellers.includes(item.owner.id)), [items, picked, pickedSellers]);
-  const togglePick = (id: string) => setPicked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);\n  const toggleSeller = (id: string) => setPickedSellers((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  const togglePick = (id: string) => setPicked((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
+  const toggleSeller = (id: string) => setPickedSellers((current) => current.includes(id) ? current.filter((x) => x !== id) : [...current, id]);
 
   const shareItems = async (selected: Listing[]) => {
     if (!selected.length || sharing) return;
@@ -140,7 +142,8 @@ export default function MarketplaceDiscovery() {
           shown.length === 0 ? <div className="mt-6 rounded-3xl border border-dashed border-emerald-900/20 bg-white/60 px-6 py-16 text-center dark:border-white/10 dark:bg-white/5"><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"><Package className="h-6 w-6" /></div><h3 className="mt-4 text-lg font-semibold">{showPicks ? 'Nta kintu uratoranya.' : 'Nta bicuruzwa bihuye n’ishakisha.'}</h3><p className="mt-2 text-sm text-[#718077] dark:text-[#9aaa9f]">{showPicks ? 'Kanda ku kimenyetso cyo kubika ku gicuruzwa ushaka kuzigama.' : 'Gerageza guhindura amagambo washakishije cyangwa filters.'}</p><button onClick={() => { setShowPicks(false); clearFilters(); }} className="mt-5 text-sm font-semibold text-emerald-700 hover:underline dark:text-emerald-400">Reba ibiri ku isoko</button></div> :
           <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((item, index) => {
-              const isPicked = picked.includes(item.listingId);\n              const isSellerPicked = pickedSellers.includes(item.owner.id);
+              const isPicked = picked.includes(item.listingId);
+              const isSellerPicked = pickedSellers.includes(item.owner.id);
               const image = item.images?.[0];
               const location = [item.owner.sector, item.owner.district, item.owner.province].filter(Boolean).join(', ');
               const wa = item.owner.whatsapp?.replace(/[^0-9]/g, '');
