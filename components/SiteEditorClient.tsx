@@ -165,18 +165,7 @@ export default function SiteEditorClient({
     setSaveError(null);
   };
 
-  const restoreEditorVersion = (id: string) => {
-    setSelectedVersionId(id);
-    const version = versions.find((item) => String(item.id) === id);
-    if (!version) return;
-    setTitle(version.title);
-    setHtml(version.html);
-    setCss(version.css);
-    setJs(version.js);
-    setFrameKey((key) => key + 1);
-    setSaveNotice(`${version.label} restored. Save & Publish to update your live website.`);
-    setSaveError(null);
-  };
+
 
   const handleCopyUrl = async (kind: 'preview' | 'editor') => {
     const path = kind === 'preview' ? previewPath : editorPath;
@@ -279,11 +268,17 @@ export default function SiteEditorClient({
       }
 
       setTitle(data.site.title);
-      setHtml(data.site.html);
-      setCss(data.site.css);
-      setJs(data.site.js);
+      const updatedFiles = [...files];
+      const upsertCore = (pattern: RegExp, fallback: string, content: string) => {
+        const index = updatedFiles.findIndex((file) => pattern.test(file.path));
+        if (index >= 0) updatedFiles[index] = { ...updatedFiles[index], content };
+        else updatedFiles.push({ path: fallback, content });
+      };
+      upsertCore(/\\.html?$/i, 'index.html', data.site.html);
+      upsertCore(/\\.css$/i, 'styles.css', data.site.css);
+      upsertCore(/(^|\\/)script\\.js$/i, 'script.js', data.site.js);
+      syncCoreFiles(updatedFiles);
       setAiPrompt('');
-      setFrameKey((k) => k + 1);
       setSaveNotice(data.summary || 'Updated with AI');
       setTimeout(() => setSaveNotice(null), 3000);
     } catch {
