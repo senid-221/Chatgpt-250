@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { assemblePreviewDocument, getGeneratedSite } from '@/lib/sites-store-server';
+import { assemblePreviewDocument, neonGetGeneratedSite } from '@/lib/neon-sites-store';
 import SitePreviewClient from '@/components/SitePreviewClient';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ siteId: string }>;
 }): Promise<Metadata> {
   const { siteId } = await params;
-  const site = getGeneratedSite(siteId);
+  const site = await neonGetGeneratedSite(siteId);
   return {
     title: site ? `${site.title} · Preview` : 'Website Preview',
     description: site?.description || 'Live preview of AI-built website.',
