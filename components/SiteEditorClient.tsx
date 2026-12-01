@@ -6,6 +6,12 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  Bug,
+  FilePlus2,
+  Folder,
+  History,
+  Pencil,
+  Trash2,
   Code2,
   Copy,
   Download,
@@ -18,7 +24,7 @@ import {
   Tablet,
   Sparkles,
 } from 'lucide-react';
-import { AuthenticatedSubscriber } from '@/lib/types';
+import { AuthenticatedSubscriber, WorkspaceFile, WorkspaceHistoryEntry } from '@/lib/types';
 import SubscriberAuthModal from './SubscriberAuthModal';
 
 interface SiteEditorClientProps {
@@ -28,6 +34,8 @@ interface SiteEditorClientProps {
   initialHtml: string;
   initialCss: string;
   initialJs: string;
+  initialFiles?: WorkspaceFile[];
+  initialHistory?: WorkspaceHistoryEntry[];
   previewPath: string;
   editorPath: string;
 }
@@ -88,6 +96,8 @@ export default function SiteEditorClient({
   initialHtml,
   initialCss,
   initialJs,
+  initialFiles,
+  initialHistory,
   previewPath,
   editorPath,
 }: SiteEditorClientProps) {
@@ -101,6 +111,12 @@ export default function SiteEditorClient({
   const [frameKey, setFrameKey] = useState(0);
   const [versions, setVersions] = useState<EditorVersion[]>([]);
   const [selectedVersionId, setSelectedVersionId] = useState('');
+  const [files, setFiles] = useState<WorkspaceFile[]>(initialFiles?.length ? initialFiles : [{ path: 'index.html', content: initialHtml }, { path: 'styles.css', content: initialCss }, { path: 'script.js', content: initialJs }]);
+  const [activeFilePath, setActiveFilePath] = useState('index.html');
+  const [projectHistory, setProjectHistory] = useState<WorkspaceHistoryEntry[]>(initialHistory || []);
+  const [debugPrompt, setDebugPrompt] = useState('Find bugs, broken interactions, accessibility issues and responsive layout problems. Suggest safe fixes.');
+  const [debugging, setDebugging] = useState(false);
+  const [debugReport, setDebugReport] = useState<{ summary: string; severity: string; findings: Array<{ title: string; severity: string; file: string; line?: number; explanation: string; fix: string }>; fixedFiles?: WorkspaceFile[]; tests: string[] } | null>(null);
 
   // Authentication held strictly in React state (never localStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -138,18 +154,30 @@ export default function SiteEditorClient({
 
   const saveEditorVersion = () => {
     const createdAt = Date.now();
-    const version: EditorVersion = {
-      id: createdAt,
-      label: `Version ${versions.length + 1}`,
+    const entry: WorkspaceHistoryEntry = {
+      id: String(createdAt),
+      label: `Version ${projectHistory.length + 1}`,
       createdAt,
       title,
-      html,
-      css,
-      js,
+      files: files.map((file) => ({ ...file })),
     };
-    setVersions((current) => [version, ...current].slice(0, 20));
-    setSelectedVersionId(String(createdAt));
-    setSaveNotice('Version saved in this editor session.');
+    setProjectHistory((current) => [entry, ...current].slice(0, 20));
+    setSaveNotice('Project restore point created. Save & Publish to persist it.');
+  };
+
+  const restoreProjectVersion = (id: string) => {
+    const version = projectHistory.find((item) => item.id === id);
+    if (!version) return;
+    const restored = version.files.map((file) => ({ ...file }));
+    setFiles(restored);
+    setTitle(version.title);
+    setHtml(restored.find((file) => /(^|\\/)index\\.html?$/i.test(file.path))?.content || '');
+    setCss(restored.find((file) => /(^|\\/)styles?\\.css$/i.test(file.path))?.content || '');
+    setJs(restored.find((file) => /(^|\\/)script\\.js$/i.test(file.path))?.content || '');
+    setActiveFilePath(restored[0]?.path || 'index.html');
+    setFrameKey((key) => key + 1);
+    setSaveNotice(`${version.label} restored. Save & Publish to persist this version.`);
+    setSaveError(null);
   };
 
   const restoreEditorVersion = (id: string) => {
@@ -204,7 +232,7 @@ export default function SiteEditorClient({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${tokenToUse}`,
         },
-        body: JSON.stringify({ title, description, html, css, js }),
+        body: JSON.stringify({ title, description, html, css, js, files, history: projectHistory }),
       });
       const data = (await resp.json()) as { error?: string };
       if (!resp.ok) {
@@ -280,11 +308,76 @@ export default function SiteEditorClient({
     }
   };
 
-  const currentCode = activeTab === 'html' ? html : activeTab === 'css' ? css : js;
-  const handleCodeChange = (val: string) => {
-    if (activeTab === 'html') setHtml(val);
-    else if (activeTab === 'css') setCss(val);
-    else setJs(val);
+  const activeFile = files.find((file) => file.path === activeFilePath) || files[0];
+  const currentCode = activeFile?.content || '';
+  const syncCoreFiles = (nextFiles: WorkspaceFile[]) => {
+    setFiles(nextFiles);
+    setHtml(nextFiles.find((file) => /(^|\\/)index\\.html?$/i.test(file.path))?.content || '');
+    setCss(nextFiles.find((file) => /(^|\\/)styles?\\.css$/i.test(file.path))?.content || '');
+    setJs(nextFiles.find((file) => /(^|\\/)script\\.js$/i.test(file.path))?.content || '');
+    setFrameKey((key) => key + 1);
+  };
+  const handleCodeChange = (value: string) => {
+    if (!activeFile) return;
+    const next = files.map((file) => file.path === activeFile.path ? { ...file, content: value } : file);
+    setFiles(next);
+    if (/\\.html?$/i.test(activeFile.path)) setHtml(value);
+    if (/\\.css$/i.test(activeFile.path)) setCss(value);
+    if (/\\.js$/i.test(activeFile.path) && /(^|\\/)script\\.js$/i.test(activeFile.path)) setJs(value);
+  };
+  const addWorkspaceFile = () => {
+    const path = window.prompt('New file path (example: src/app.js):');
+    if (!path) return;
+    const clean = path.trim().replace(/\\\\/g, '/').replace(/^\\/+/, '');
+    if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..')) {
+      setSaveError('Invalid file path. Use letters, numbers, dots, underscores, hyphens and folders.'); return;
+    }
+    if (files.some((file) => file.path.toLowerCase() === clean.toLowerCase())) { setSaveError('A file with this path already exists.'); return; }
+    if (files.length >= 30) { setSaveError('This workspace supports up to 30 files.'); return; }
+    syncCoreFiles([...files, { path: clean, content: '' }]);
+    setActiveFilePath(clean); setSaveNotice(`Created ${clean}. Save & Publish to persist it.`);
+  };
+  const renameWorkspaceFile = () => {
+    if (!activeFile) return;
+    const path = window.prompt('Rename file:', activeFile.path);
+    if (!path || path.trim() === activeFile.path) return;
+    const clean = path.trim().replace(/\\\\/g, '/').replace(/^\\/+/, '');
+    if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..') || files.some((file) => file.path.toLowerCase() === clean.toLowerCase())) {
+      setSaveError('Invalid or already-used file path.'); return;
+    }
+    syncCoreFiles(files.map((file) => file.path === activeFile.path ? { ...file, path: clean } : file));
+    setActiveFilePath(clean); setSaveNotice(`Renamed file to ${clean}. Save & Publish to persist it.`);
+  };
+  const deleteWorkspaceFile = () => {
+    if (!activeFile) return;
+    if (files.length <= 1) { setSaveError('A project must keep at least one file.'); return; }
+    if (/\\.html?$/i.test(activeFile.path) && files.filter((file) => /\\.html?$/i.test(file.path)).length === 1) { setSaveError('Keep at least one HTML file in the project.'); return; }
+    if (!window.confirm(`Delete ${activeFile.path}? This change is saved when you click Save & Publish.`)) return;
+    const next = files.filter((file) => file.path !== activeFile.path);
+    syncCoreFiles(next); setActiveFilePath(next[0].path); setSaveNotice('File deleted from workspace. Save & Publish to persist it.');
+  };
+  const runAiDebug = async () => {
+    if (!sessionToken) { setAuthModalOpen(true); return; }
+    setDebugging(true); setSaveError(null); setDebugReport(null);
+    try {
+      const response = await fetch(`/api/sites/${encodeURIComponent(siteId)}/debug`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ instruction: debugPrompt, files }),
+      });
+      const data = await response.json() as { report?: typeof debugReport; error?: string };
+      if (!response.ok || !data.report) {
+        if (response.status === 401) { setSessionToken(null); setSubscriber(null); setAuthModalOpen(true); }
+        setSaveError(data.error || 'AI debugging failed.'); return;
+      }
+      setDebugReport(data.report);
+    } catch { setSaveError('Network error during AI debugging.'); }
+    finally { setDebugging(false); }
+  };
+  const applyDebugFixes = () => {
+    if (!debugReport?.fixedFiles?.length) return;
+    const fixes = new Map(debugReport.fixedFiles.map((file) => [file.path, file.content]));
+    const next = files.map((file) => fixes.has(file.path) ? { ...file, content: fixes.get(file.path)! } : file);
+    syncCoreFiles(next); setDebugReport(null); setSaveNotice('AI fixes applied locally. Review them, then Save & Publish.');
   };
 
   return (
