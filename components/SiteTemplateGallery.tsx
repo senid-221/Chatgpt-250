@@ -98,7 +98,7 @@ export default function SiteTemplateGallery() {
         <div className="mt-5 flex gap-2 overflow-x-auto pb-2">{categories.map((item)=><button key={item} onClick={()=>setCategory(item)} className={`shrink-0 rounded-full px-4 py-2 text-[11px] font-bold transition ${category===item?'bg-[#173d2b] text-white':'border border-[#dfe7e1] bg-white text-[#68766d] hover:border-[#9ac8a8]'}`}>{item}</button>)}</div>
 
         {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">{error}</div>}
-        {loading ? <div className="grid gap-5 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1,2,3].map((n)=><div key={n} className="h-[390px] animate-pulse rounded-2xl bg-white"/></div> :
+        {loading ? (<div className="grid gap-5 pt-5 md:grid-cols-2 xl:grid-cols-3">{[1,2,3].map((n)=>(<div key={n} className="h-[390px] animate-pulse rounded-2xl bg-white" />))}</div>) : (
           <div className="grid gap-5 pt-5 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((template)=>(
               <article key={template.id} className="group overflow-hidden rounded-[22px] border border-[#e3eae4] bg-white shadow-[0_8px_30px_rgba(21,49,31,.035)] transition hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(21,49,31,.10)]">
@@ -114,7 +114,7 @@ export default function SiteTemplateGallery() {
               </article>
             ))}
           </div>
-        }
+        )}
         {!loading && filtered.length===0 && <div className="rounded-2xl border border-dashed border-[#d5e0d7] py-16 text-center"><p className="text-sm font-bold">No templates found</p><p className="mt-1 text-xs text-[#7b887f]">Try another search or category.</p></div>}
         <footer className="mt-12 flex flex-col gap-2 border-t border-[#e2e9e3] pt-6 text-[10px] text-[#8a968d] sm:flex-row sm:justify-between"><span>Hoziana AI Coding Studio · Starter templates are fully editable.</span><span>HTML · CSS · JavaScript · Live Preview</span></footer>
       </div>
