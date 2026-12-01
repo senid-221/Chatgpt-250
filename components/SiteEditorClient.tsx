@@ -527,7 +527,7 @@ export default function SiteEditorClient({
             </div>
           </div>
 
-          <div className="border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] p-3 space-y-2">
+          <div className="max-h-[52vh] shrink-0 overflow-y-auto border-t border-[#E5E5E5] dark:border-[#2F2F2F] bg-[#FAFAFA] dark:bg-[#212121] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#15803D] dark:text-[#4ADE80]"><Sparkles className="w-3.5 h-3.5" /> Hoziana Coding Agent</span>
               <span className="text-[10px] text-[#858585]">Edit · Debug · Optimize</span>
