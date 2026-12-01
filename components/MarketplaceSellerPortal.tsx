@@ -19,7 +19,7 @@ export default function MarketplaceSellerPortal() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [listingOpen, setListingOpen] = useState(false);
-  const [listingBusy, setListingBusy] = useState(false);\n  const [credentialBusy, setCredentialBusy] = useState(false);\n  const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
+  const [listingBusy, setListingBusy] = useState(false);\n  const [credentialBusy, setCredentialBusy] = useState(false);\n  const [credentialUploading, setCredentialUploading] = useState(false);\n  const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
   const [form, setForm] = useState({ categoryId: '', displayName: '', businessName: '', description: '', phone: '', whatsapp: '', province: 'Kigali City', district: '', sector: '', cell: '', village: '', profilePhotoUrl: '' });
   const [listing, setListing] = useState({ categoryId: '', kind: 'product', title: '', description: '', priceFrw: '' });
 
@@ -89,6 +89,20 @@ export default function MarketplaceSellerPortal() {
     finally { setListingBusy(false); }
   };
 
+  const uploadCredentialFile = async (file: File) => {
+    setCredentialUploading(true); setError(''); setNotice('');
+    try {
+      const body = new FormData();
+      body.set('file', file);
+      const response = await fetch('/api/marketplace/credentials/upload', { method: 'POST', body, credentials: 'same-origin' });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.url) { setError(payload.error || 'Inyandiko ntiyabitswe.'); return; }
+      setCredential((current) => ({ ...current, documentUrl: payload.url }));
+      setNotice('Inyandiko yabitswe neza. Kanda Ohereza icyangombwa kugira ngo ijye kwa Admin.');
+    } catch { setError('Network error mu kubika inyandiko.'); }
+    finally { setCredentialUploading(false); }
+  };
+
   const submitCredential = async (event: FormEvent) => {
     event.preventDefault();
     if (!data?.profile) return;
@@ -139,12 +153,12 @@ export default function MarketplaceSellerPortal() {
             </section>
             {categories.find((category) => category.category_id === data.profile?.category_id)?.requires_credential_review && (
               <form onSubmit={(e) => void submitCredential(e)} className="rounded-2xl border border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#212121] p-5 sm:p-6 space-y-3">
-                <div><h2 className="text-lg font-semibold">Ibyangombwa byo kwemeza ubucuruzi</h2><p className="mt-1 text-xs text-[#737373]">Iki cyiciro gisaba icyangombwa cyemejwe mbere y’uko Admin yemeza konti yawe. Banza ubike inyandiko kuri Hoziana Cloudinary, hanyuma ushyire hano HTTPS URL yayo.</p></div>
+                <div><h2 className="text-lg font-semibold">Ibyangombwa byo kwemeza ubucuruzi</h2><p className="mt-1 text-xs text-[#737373]">Iki cyiciro gisaba icyangombwa cyemejwe mbere y’uko Admin yemeza konti yawe. Ohereza PDF cyangwa ifoto y’icyangombwa; izabikwa kuri Hoziana Cloudinary.</p></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div><label className={labelClass}>Ubwoko bw’icyangombwa</label><input required className={fieldClass} value={credential.type} onChange={(e) => setCredential({ ...credential, type: e.target.value })} /></div>
                   <div><label className={labelClass}>Urwego rwagitanze</label><input className={fieldClass} value={credential.issuer} onChange={(e) => setCredential({ ...credential, issuer: e.target.value })} /></div>
                   <div><label className={labelClass}>Nimero y’icyangombwa</label><input className={fieldClass} value={credential.number} onChange={(e) => setCredential({ ...credential, number: e.target.value })} /></div>
-                  <div><label className={labelClass}>Cloudinary HTTPS URL</label><input required type="url" className={fieldClass} value={credential.documentUrl} onChange={(e) => setCredential({ ...credential, documentUrl: e.target.value })} /></div>
+                  <div><label className={labelClass}>Inyandiko (PDF, JPG, PNG cyangwa WEBP)</label><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" className={fieldClass} disabled={credentialUploading} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadCredentialFile(file); }} />{credentialUploading && <p className="mt-1 text-xs text-[#737373]">Inyandiko irabikwa...</p>}</div>
                 </div>
                 <button disabled={credentialBusy} className="rounded-xl bg-[#123B2A] px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{credentialBusy ? 'Birimo koherezwa...' : 'Ohereza icyangombwa'}</button>
               </form>
