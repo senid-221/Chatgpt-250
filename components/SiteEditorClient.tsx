@@ -49,7 +49,7 @@ function buildClientPreviewDoc(title: string, html: string, css: string, js: str
   const styleBlock = trimmedCss ? `<style>\n${trimmedCss}\n</style>` : '';
   const scriptBlock = trimmedJs ? `<script>\n${trimmedJs}\n</script>` : '';
 
-  if (/<html[\\s>]/i.test(rawHtml)) {
+  if (/<html[\s>]/i.test(rawHtml)) {
     let doc = rawHtml;
     if (styleBlock) doc = /<\\/head>/i.test(doc) ? doc.replace(/<\\/head>/i, `${styleBlock}\n</head>`) : `${styleBlock}\n${doc}`;
     if (scriptBlock) doc = /<\\/body>/i.test(doc) ? doc.replace(/<\\/body>/i, `${scriptBlock}\n</body>`) : `${doc}\n${scriptBlock}`;
