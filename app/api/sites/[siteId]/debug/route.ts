@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ siteId
   try { body = await req.json() as typeof body; } catch { return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 }); }
   const instruction = typeof body.instruction === 'string' ? body.instruction.trim().slice(0, 1600) : 'Find bugs, broken interactions, security risks and responsive issues. Suggest safe fixes.';
   const files = Array.isArray(body.files) ? body.files.filter((file) => file && typeof file.path === 'string' && typeof file.content === 'string').slice(0, 30) : (site.files || []);
-  if (!files.length || files.reduce((sum, file) => sum + file.content.length, 0) > 400000) return NextResponse.json({ error: 'Project files are empty or exceed the debug size limit.' }, { status: 400 });
+  if (!files.length || files.reduce((sum, file) => sum + file.content.length, 0) > 120000) return NextResponse.json({ error: 'Project files are empty or exceed the 120 KB AI debugging context limit.' }, { status: 400 });
   const availability = getProviderAvailability();
   const provider = selectPrimaryChatProvider({ availability, userText: instruction });
   if (provider === 'none') return NextResponse.json({ error: 'No AI provider API key is configured on the server.' }, { status: 503 });
