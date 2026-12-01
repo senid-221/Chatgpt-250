@@ -304,7 +304,7 @@ export default function SiteEditorClient({
   const addWorkspaceFile = () => {
     const path = window.prompt('New file path (example: src/app.js):');
     if (!path) return;
-    const clean = path.trim().replace(/\\/g, '/').replace(/^\\/+/, '');
+    const clean = path.trim().replace(/\\/g, '/').replace(/^\/+/, '');
     if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..')) {
       setSaveError('Invalid file path. Use letters, numbers, dots, underscores, hyphens and folders.'); return;
     }
@@ -317,7 +317,7 @@ export default function SiteEditorClient({
     if (!activeFile) return;
     const path = window.prompt('Rename file:', activeFile.path);
     if (!path || path.trim() === activeFile.path) return;
-    const clean = path.trim().replace(/\\/g, '/').replace(/^\\/+/, '');
+    const clean = path.trim().replace(/\\/g, '/').replace(/^\/+/, '');
     if (!/^[a-zA-Z0-9._/-]{1,160}$/.test(clean) || clean.split('/').some((part) => !part || part === '.' || part === '..') || files.some((file) => file.path.toLowerCase() === clean.toLowerCase())) {
       setSaveError('Invalid or already-used file path.'); return;
     }
