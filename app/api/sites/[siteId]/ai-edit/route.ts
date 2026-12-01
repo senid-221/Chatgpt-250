@@ -49,12 +49,8 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
-feature/advanced-ai-image-backend
   const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
-  const subscriber = verifyUserSessionToken(token);
-=======
-  const token = extractBearerToken(req.headers.get('authorization'));
-  const subscriber = await neonGetSubscriberFromSession(token); main
+  const subscriber = await neonGetSubscriberFromSession(token);
   if (!subscriber) {
     return NextResponse.json(
       { error: 'Sign in with your User ID & Password to use AI editing.' },
