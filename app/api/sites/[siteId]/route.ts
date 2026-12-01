@@ -41,7 +41,7 @@ export async function GET(
       css: site.css,
       js: site.js,
       files: site.files || [],
-      history: site.history || [],
+      history: isOwner ? (site.history || []) : [],
       previewPath: site.previewPath,
       editorPath: site.editorPath,
       previewUrl: site.previewUrl,
