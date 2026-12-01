@@ -40,6 +40,8 @@ export async function GET(
       html: site.html,
       css: site.css,
       js: site.js,
+      files: site.files || [],
+      history: site.history || [],
       previewPath: site.previewPath,
       editorPath: site.editorPath,
       previewUrl: site.previewUrl,
@@ -71,6 +73,8 @@ export async function PUT(
     html?: string;
     css?: string;
     js?: string;
+    files?: Array<{ path: string; content: string }>;
+    history?: Array<{ id: string; label: string; createdAt: number; title: string; files: Array<{ path: string; content: string }> }>;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -88,6 +92,8 @@ export async function PUT(
     html: typeof body.html === 'string' ? body.html : undefined,
     css: typeof body.css === 'string' ? body.css : undefined,
     js: typeof body.js === 'string' ? body.js : undefined,
+    files: Array.isArray(body.files) ? body.files : undefined,
+    history: Array.isArray(body.history) ? body.history : undefined,
     origin,
   }); } catch (error) {
     console.error('Generated site Neon update failed:', error);
@@ -106,6 +112,8 @@ export async function PUT(
       html: result.site.html,
       css: result.site.css,
       js: result.site.js,
+      files: result.site.files || [],
+      history: result.site.history || [],
       previewPath: result.site.previewPath,
       editorPath: result.site.editorPath,
       previewUrl: result.site.previewUrl,
