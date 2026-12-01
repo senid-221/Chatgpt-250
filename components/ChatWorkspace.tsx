@@ -199,9 +199,6 @@ export default function ChatWorkspace() {
   const [shareConversationId, setShareConversationId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
- feature/advanced-ai-image-backend
-  // Subscriber auth is restored from a device-scoped, HttpOnly cookie on every page load.
-=======
   const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
   const [subscriberAuthModalOpen, setSubscriberAuthModalOpen] = useState(false);
 
@@ -247,7 +244,7 @@ export default function ChatWorkspace() {
     }
   }, []);
 
-  // Subscriber authentication held strictly in JS/React memory (never localStorage) main
+  // Subscriber authentication held strictly in JS/React memory (never localStorage)
   const [subscriberSession, setSubscriberSession] = useState<{
     token: string;
     user: AuthenticatedSubscriber;
