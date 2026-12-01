@@ -21,6 +21,7 @@ import {
   Share,
   SlidersHorizontal,
   Store,
+  Code2,
   SquarePen,
   Trash2,
   X,
@@ -162,6 +163,7 @@ export default function Sidebar({
           <button type="button" onClick={() => onOpenSettings('general')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Settings className="w-4 h-4" /> Settings</button>
           <button type="button" onClick={() => onOpenSettings('models')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><SlidersHorizontal className="w-4 h-4" /> Models</button>
           <button type="button" onClick={() => onOpenSettings('providers')} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Compass className="w-4 h-4" /> Providers</button>
+          <a href="/sites/templates" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Code2 className="w-4 h-4" /> Website Studio</a>
           <a href="/marketplace" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Compass className="w-4 h-4" /> Marketplace</a>
           <a href="/marketplace/seller" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><Store className="w-4 h-4" /> Become a Seller</a>
           <button type="button" onClick={onOpenTaskHistory} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-[#0D0D0D] dark:text-[#ECECEC] hover:bg-[#ECECEC] dark:hover:bg-[#2A2A2A]"><History className="w-4 h-4" /> Payment History</button>
