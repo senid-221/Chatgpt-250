@@ -293,7 +293,8 @@ export default function SiteEditorClient({
     setFiles(next);
     if (/\.html?$/i.test(activeFile.path)) setHtml(value);
     if (/\.css$/i.test(activeFile.path)) setCss(value);
-    if (/\.js$/i.test(activeFile.path) && /(^|\/)script\.js$/i.test(activeFile.path)) setJs(value);
+    const primaryScript = files.find((file) => /(^|\/)script\.js$/i.test(file.path)) || files.find((file) => /\.js$/i.test(file.path));
+    if (/\.js$/i.test(activeFile.path) && primaryScript?.path === activeFile.path) setJs(value);
   };
   const addWorkspaceFile = () => {
     const path = window.prompt('New file path (example: src/app.js):');
