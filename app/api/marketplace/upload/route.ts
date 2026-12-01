@@ -11,8 +11,9 @@ export async function POST(req:NextRequest){
  const file=form.get('file');if(!(file instanceof File))return NextResponse.json({error:'Hitamo ifoto.'},{status:400});
  if(file.size<=0||file.size>MAX_BYTES)return NextResponse.json({error:'Ifoto igomba kuba munsi ya 5MB.'},{status:413});
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return NextResponse.json({error:'Tanga ifoto ya JPG, PNG cyangwa WEBP gusa.'},{status:415});
- const timestamp=Math.floor(Date.now()/1000),signature=createHash('sha1').update('timestamp='+timestamp+secret).digest('hex');
- const out=new FormData();out.set('file',file);out.set('api_key',key);out.set('timestamp',String(timestamp));out.set('signature',signature);out.set('folder','hoziana-marketplace');
+ const timestamp=Math.floor(Date.now()/1000),folder='hoziana-marketplace';
+ const signature=createHash('sha1').update('folder='+folder+'&timestamp='+timestamp+secret).digest('hex');
+ const out=new FormData();out.set('file',file);out.set('api_key',key);out.set('timestamp',String(timestamp));out.set('folder',folder);out.set('signature',signature);
  try{
   const response=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(cloud)+'/image/upload',{method:'POST',body:out,signal:AbortSignal.timeout(20000)});
   const data=await response.json() as {secure_url?:string;public_id?:string;error?:{message?:string}};
