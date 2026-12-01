@@ -28,6 +28,8 @@ export function listSiteTemplates(): Array<Pick<SiteTemplate, 'id'|'name'|'categ
   return templates.map(({id,name,category,description,accent,tags})=>({id,name,category,description,accent,tags}));
 }
 
+export function getAllSiteTemplates(): SiteTemplate[] { return templates; }
+
 export function getSiteTemplate(id: string): SiteTemplate | null {
   return templates.find((template)=>template.id===id) || null;
 }
