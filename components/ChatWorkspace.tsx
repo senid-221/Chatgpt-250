@@ -200,6 +200,46 @@ export default function ChatWorkspace() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 
+  const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/google/session', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (active) setGoogleUser(payload?.user ?? null);
+      })
+      .catch(() => {
+        if (active) setGoogleUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('googleAuthError');
+    if (authError) {
+      window.alert(authError);
+      params.delete('googleAuthError');
+      const query = params.toString();
+      window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
+    }
+  }, []);
+
+  const handleGoogleSignIn = useCallback(() => {
+    window.location.assign('/api/auth/google');
+  }, []);
+
+  const handleGoogleSignOut = useCallback(async () => {
+    try {
+      await fetch('/api/auth/google/logout', { method: 'POST' });
+    } finally {
+      setGoogleUser(null);
+    }
+  }, []);
+
   // Subscriber authentication held strictly in JS/React memory (never localStorage)
   const [subscriberSession, setSubscriberSession] = useState<{
     token: string;
@@ -941,6 +981,9 @@ export default function ChatWorkspace() {
           if (tab) setSettingsTab(tab);
           setSettingsOpen(true);
         }}
+        googleUser={googleUser}
+        onGoogleSignIn={handleGoogleSignIn}
+        onGoogleSignOut={() => void handleGoogleSignOut()}
         hydrated={hydrated}
       />
 
@@ -1290,6 +1333,15 @@ export default function ChatWorkspace() {
         onClearAllChats={() => {
           setConversations([]);
           setActiveConversationId(null);
+        }}
+        selectedModel={effectiveModelId}
+        onSelectModel={handleSelectModel}
+        providerOptions={providerCatalog}
+        selectedProvider={selectedProvider}
+        selectedProviderModel={selectedProviderModel}
+        onSelectProvider={(providerId, modelId) => {
+          setSelectedProvider(providerId);
+          setSelectedProviderModel(modelId);
         }}
       />
 

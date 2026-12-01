@@ -21,10 +21,11 @@ import {
   MemoryItem,
   ThemePreference,
   VoiceName,
+  ModelId,
 } from '@/lib/types';
-import { createId } from '@/lib/chat-utils';
+import { CHAT_MODELS, createId } from '@/lib/chat-utils';
 
-export type SettingsTab = 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts';
+export type SettingsTab = 'general' | 'personalization' | 'speech' | 'data' | 'shortcuts' | 'models' | 'providers';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -43,6 +44,12 @@ interface SettingsModalProps {
   onDeleteConversation: (id: string) => void;
   onExportAllChats: () => void;
   onClearAllChats: () => void;
+  selectedModel: ModelId;
+  onSelectModel: (model: ModelId) => void;
+  providerOptions: Array<{ id: string; name: string; configured: boolean; defaultModel: string; models: Array<{ id: string; name?: string }> }>;
+  selectedProvider: string | null;
+  selectedProviderModel: string | null;
+  onSelectProvider: (providerId: string | null, modelId: string | null) => void;
 }
 
 const VOICES: { name: VoiceName; description: string }[] = [
@@ -70,6 +77,12 @@ export default function SettingsModal({
   onDeleteConversation,
   onExportAllChats,
   onClearAllChats,
+  selectedModel,
+  onSelectModel,
+  providerOptions,
+  selectedProvider,
+  selectedProviderModel,
+  onSelectProvider,
 }: SettingsModalProps) {
   const [newMemoryText, setNewMemoryText] = useState('');
   const [previewingVoice, setPreviewingVoice] = useState<VoiceName | null>(null);
@@ -87,6 +100,8 @@ export default function SettingsModal({
     { id: 'speech', label: 'Speech', icon: <Volume2 className="w-4 h-4" /> },
     { id: 'data', label: 'Data controls', icon: <Database className="w-4 h-4" /> },
     { id: 'shortcuts', label: 'Shortcuts', icon: <Keyboard className="w-4 h-4" /> },
+    { id: 'models', label: 'Models', icon: <SlidersHorizontal className="w-4 h-4" /> },
+    { id: 'providers', label: 'Providers', icon: <Database className="w-4 h-4" /> },
   ];
 
   const handlePreviewVoice = async (voice: VoiceName) => {
@@ -158,6 +173,37 @@ export default function SettingsModal({
 
           {/* Right Panel */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm text-[#0D0D0D] dark:text-[#ECECEC]">
+
+            {activeTab === 'models' && (
+              <section className="space-y-4">
+                <div><h3 className="font-semibold text-base">Models</h3><p className="text-xs text-[#737373] dark:text-[#9B9B9B]">Choose the model for new conversations. Gemini is reserved for image generation.</p></div>
+                {CHAT_MODELS.map((model) => (
+                  <button key={model.id} type="button" onClick={() => onSelectModel(model.id as ModelId)} className={`w-full text-left rounded-xl border p-3 ${selectedModel === model.id ? 'border-[#777] bg-[#F4F4F4] dark:bg-[#2A2A2A]' : 'border-[#E5E5E5] dark:border-[#3A3A3A]'}`}>
+                    <div className="flex items-center justify-between"><span className="font-medium">{model.name}</span>{selectedModel === model.id && <Check className="w-4 h-4" />}</div>
+                    <p className="text-xs text-[#737373] dark:text-[#9B9B9B] mt-1">{model.description}</p>
+                  </button>
+                ))}
+              </section>
+            )}
+            {activeTab === 'providers' && (
+              <section className="space-y-4">
+                <div><h3 className="font-semibold text-base">AI Providers</h3><p className="text-xs text-[#737373] dark:text-[#9B9B9B]">Select a configured provider and model. API keys remain on the server.</p></div>
+                <button type="button" onClick={() => onSelectProvider(null, null)} className={`w-full text-left rounded-xl border p-3 ${!selectedProvider ? 'border-[#777] bg-[#F4F4F4] dark:bg-[#2A2A2A]' : 'border-[#E5E5E5] dark:border-[#3A3A3A]'}`}>
+                  <span className="font-medium">Automatic selection</span><p className="text-xs text-[#737373] mt-1">Let Hoziana choose an available provider for each task.</p>
+                </button>
+                {providerOptions.map((provider) => (
+                  <div key={provider.id} className="rounded-xl border border-[#E5E5E5] dark:border-[#3A3A3A] p-3 space-y-2">
+                    <div className="flex items-center justify-between"><span className="font-medium">{provider.name}</span><span className={`text-xs ${provider.configured ? 'text-green-600' : 'text-[#888]'}`}>{provider.configured ? 'Configured' : 'Not configured'}</span></div>
+                    {provider.configured && <div className="space-y-2">
+                      <button type="button" onClick={() => onSelectProvider(provider.id, selectedProvider === provider.id ? (selectedProviderModel || provider.defaultModel) : provider.defaultModel)} className="rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] px-3 py-1.5 text-xs hover:bg-[#F4F4F4] dark:hover:bg-[#2A2A2A]">{selectedProvider === provider.id ? 'Selected provider' : 'Use this provider'}</button>
+                      <select aria-label={`Choose ${provider.name} model`} value={selectedProvider === provider.id ? (selectedProviderModel || provider.defaultModel) : provider.defaultModel} onChange={(ev) => onSelectProvider(provider.id, ev.target.value)} className="w-full rounded-lg border border-[#E5E5E5] dark:border-[#3A3A3A] bg-transparent px-3 py-2">
+                        {(provider.models.length ? provider.models : [{id:provider.defaultModel}]).map((model) => <option key={model.id} value={model.id}>{model.name || model.id}</option>)}
+                      </select>
+                    </div>}
+                  </div>
+                ))}
+              </section>
+            )}
             {activeTab === 'general' && (
               <div className="space-y-5">
                 <div className="flex items-center justify-between gap-4">
