@@ -531,7 +531,7 @@ export default function SiteEditorClient({
             {debugReport && <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-[#eadcc9] bg-[#fffaf2] p-3 text-[#5d4936] dark:border-[#58452e] dark:bg-[#2a241b] dark:text-[#ead6bd]">
               <div className="flex items-start justify-between gap-2"><strong className="text-[11px]">{debugReport.summary}</strong><span className="shrink-0 text-[9px] font-bold uppercase">{debugReport.severity}</span></div>
               {debugReport.findings.map((finding, index) => <div key={index} className="border-t border-[#eadcc9] pt-2 text-[10px] leading-4 dark:border-[#58452e]"><strong>{finding.title}</strong><span className="ml-2 text-[9px] opacity-70">{finding.file}{finding.line ? `:${finding.line}` : ''}</span><p className="mt-1">{finding.explanation}</p><p className="mt-1 opacity-80">Fix: {finding.fix}</p></div>)}
-              {debugReport.tests.length > 0 && <p className="text-[9px]">Suggested tests: {debugReport.tests.join(' · ')}</p>}
+              {debugReport.tests.length > 0 && <p className="text-[9px]">Suggested tests: {debugReport.tests.join(' · ')}</p>}<p className="text-[9px] opacity-70">AI static analysis only. No build or tests were executed automatically.</p>
               {debugReport.fixedFiles?.length ? <button type="button" onClick={applyDebugFixes} className="rounded-md bg-[#176b3a] px-3 py-1.5 text-[10px] font-bold text-white">Apply AI fixes to editor</button> : <p className="text-[9px] opacity-70">No automatic patch supplied. Review the findings above.</p>}
             </div>}
 
