@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -93,6 +93,22 @@ export default function SiteEditorClient({
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [subscriber, setSubscriber] = useState<AuthenticatedSubscriber | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [googleUser, setGoogleUser] = useState<{ id: string; name: string; email: string; picture: string | null } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/google/session', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (active) setGoogleUser(payload?.user ?? null);
+      })
+      .catch(() => {
+        if (active) setGoogleUser(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -463,6 +479,8 @@ export default function SiteEditorClient({
         isOpen={authModalOpen}
         subscriber={subscriber}
         pendingTaskNotice={false}
+        googleUser={googleUser}
+        onGoogleSignIn={() => window.location.assign('/api/auth/google')}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={({ token, user }) => {
           setSessionToken(token);
@@ -472,6 +490,7 @@ export default function SiteEditorClient({
         onSignOut={() => {
           setSessionToken(null);
           setSubscriber(null);
+          void fetch('/api/auth/google/logout', { method: 'POST' }).finally(() => setGoogleUser(null));
         }}
       />
     </div>

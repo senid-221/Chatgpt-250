@@ -29,39 +29,43 @@ export default function SubscriberAuthModal({
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const [eligibilityCheckedEmail, setEligibilityCheckedEmail] = useState<string | null>(null);
   const [googleEligible, setGoogleEligible] = useState(false);
   const [eligibilityError, setEligibilityError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen || !googleUser) {
-      setGoogleEligible(false);
-      setEligibilityError(null);
-      setEligibilityLoading(false);
-      return;
-    }
+    if (!isOpen || !googleUser) return;
+
     let active = true;
-    setEligibilityLoading(true);
-    setEligibilityError(null);
+    const email = googleUser.email;
     fetch('/api/auth/google/eligibility', { cache: 'no-store' })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok || !data.eligible) throw new Error(data.error || 'This Google email is not eligible for subscriber sign-in.');
-        if (active) setGoogleEligible(true);
+        if (!response.ok || !data.eligible) {
+          throw new Error(data.error || 'This Google email is not eligible for subscriber sign-in.');
+        }
+        if (active) {
+          setGoogleEligible(true);
+          setEligibilityError(null);
+          setEligibilityCheckedEmail(email);
+        }
       })
       .catch((cause) => {
         if (active) {
           setGoogleEligible(false);
           setEligibilityError(cause instanceof Error ? cause.message : 'Unable to verify this Google account.');
+          setEligibilityCheckedEmail(email);
         }
-      })
-      .finally(() => {
-        if (active) setEligibilityLoading(false);
       });
+
     return () => {
       active = false;
     };
-  }, [isOpen, googleUser?.email]);
+  }, [isOpen, googleUser]);
+
+  const eligibilityLoading = Boolean(
+    isOpen && googleUser && eligibilityCheckedEmail !== googleUser.email
+  );
 
   if (!isOpen) return null;
 
