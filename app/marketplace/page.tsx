@@ -1,10 +1,11 @@
-import MarketplaceSellerPortal from '@/components/MarketplaceSellerPortal';
+import type { Metadata } from 'next';
+import MarketplaceDiscovery from '@/components/MarketplaceDiscovery';
 
-export const metadata = {
-  title: 'Become a Seller | Hoziana Marketplace',
-  description: 'Iyandikishe nk’umucuruzi muri Hoziana Marketplace.',
+export const metadata: Metadata = {
+  title: 'Marketplace | Hoziana',
+  description: 'Vumbura ibicuruzwa na serivisi by’abacuruzi bemejwe muri Hoziana Marketplace.',
 };
 
 export default function MarketplacePage() {
-  return <MarketplaceSellerPortal />;
+  return <MarketplaceDiscovery />;
 }
