@@ -23,7 +23,7 @@ export async function GET(
     return NextResponse.json({ error: 'Website not found.' }, { status: 404 });
   }
 
-  const token = extractBearerToken(req.headers.get('authorization'));
+  const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
   const subscriber = verifyUserSessionToken(token);
   const isOwner = Boolean(subscriber && subscriber.userId === site.ownerUserId);
 
@@ -50,7 +50,7 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
-  const token = extractBearerToken(req.headers.get('authorization'));
+  const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
   const subscriber = verifyUserSessionToken(token);
   if (!subscriber) {
     return NextResponse.json(
@@ -111,7 +111,7 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
-  const token = extractBearerToken(req.headers.get('authorization'));
+  const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
   const subscriber = verifyUserSessionToken(token);
   if (!subscriber) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });

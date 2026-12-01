@@ -48,7 +48,7 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ siteId: string }> }
 ) {
-  const token = extractBearerToken(req.headers.get('authorization'));
+  const token = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
   const subscriber = verifyUserSessionToken(token);
   if (!subscriber) {
     return NextResponse.json(

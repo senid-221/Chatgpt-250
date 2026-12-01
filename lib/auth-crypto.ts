@@ -2,7 +2,9 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 
 export const ANNUAL_SUBSCRIPTION_FRW = 50000;
 export const ANNUAL_PLAN_LABEL = '50,000 FRW / annually';
-const USER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const USER_SESSION_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
+export const USER_SESSION_COOKIE_NAME = 'hoziana_subscriber_session';
+const USER_SESSION_TTL_MS = USER_SESSION_MAX_AGE_SECONDS * 1000;
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 declare global {

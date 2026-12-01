@@ -42,7 +42,7 @@ function parseImageDataUrl(value: unknown): { mimeType: string; data: string } |
 }
 
 export async function POST(request: NextRequest) {
-  const token = extractBearerToken(request.headers.get('authorization'));
+  const token = request.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(request.headers.get('authorization'));
   try {
     const subscriber = await neonGetSubscriberFromSession(token);
     if (!subscriber) return jsonError('An active subscriber session is required to generate images.', 401);
