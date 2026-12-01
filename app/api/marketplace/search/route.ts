@@ -12,6 +12,9 @@ export async function GET(req: NextRequest) {
   try {
     const results = await searchMarketplace(params.get('q') || '', {
       district: params.get('district') || undefined,
+      sector: params.get('sector') || undefined,
+      cell: params.get('cell') || undefined,
+      village: params.get('village') || undefined,
       categoryId: params.get('category') || undefined,
       kind: params.get('kind') || undefined,
       limit: Number(params.get('limit') || 20),

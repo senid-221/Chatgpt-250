@@ -29,7 +29,8 @@ function safePhone(value: unknown): string {
 export type MarketplaceProfileInput = {
   categoryId: string; displayName: string; businessName?: string; description?: string;
   phone: string; whatsapp: string; province?: string; district?: string; sector?: string;
-  cell?: string; village?: string; profilePhotoUrl?: string;
+  cell?: string; village?: string; provinceLocationId?: string; districtLocationId?: string;
+  sectorLocationId?: string; cellLocationId?: string; villageLocationId?: string; profilePhotoUrl?: string;
 };
 export async function createMarketplaceProfile(input: MarketplaceProfileInput, email: string) {
   const sql = db();
@@ -44,6 +45,25 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
   }
   const categories = await sql.query('SELECT category_id, requires_credential_review FROM marketplace_categories WHERE category_id=$1 AND active=true', [categoryId]) as Array<{category_id:string;requires_credential_review:boolean}>;
   if (!categories[0]) return { ok: false as const, error: 'Icyiciro ntikiboneka.' };
+  const locationIds = [input.provinceLocationId,input.districtLocationId,input.sectorLocationId,input.cellLocationId,input.villageLocationId].map((v)=>clean(v,80));
+  if (locationIds.some((v)=>!v)) return { ok:false as const, error:'Hitamo Intara, Akarere, Umurenge, Akagari n’Umudugudu.' };
+  const locationRows = await sql.query(
+    `SELECT p.location_id AS province_id,p.name AS province,
+      d.location_id AS district_id,d.name AS district,
+      s.location_id AS sector_id,s.name AS sector,
+      c.location_id AS cell_id,c.name AS cell,
+      v.location_id AS village_id,v.name AS village
+     FROM marketplace_locations p
+     JOIN marketplace_locations d ON d.parent_id=p.location_id AND d.level='district'
+     JOIN marketplace_locations s ON s.parent_id=d.location_id AND s.level='sector'
+     JOIN marketplace_locations c ON c.parent_id=s.location_id AND c.level='cell'
+     JOIN marketplace_locations v ON v.parent_id=c.location_id AND v.level='village'
+     WHERE p.level='province' AND p.location_id=$1 AND d.location_id=$2
+       AND s.location_id=$3 AND c.location_id=$4 AND v.location_id=$5 LIMIT 1`,
+    locationIds
+  ) as Array<Record<string,string>>;
+  if (!locationRows[0]) return { ok:false as const, error:'Aho wahisemo ntihahuye. Ongera uhitemo location uhereye ku Ntara.' };
+  const location = locationRows[0];
   const profilePhotoUrl=clean(input.profilePhotoUrl,1000);
   if(profilePhotoUrl && !/^https:\/\//i.test(profilePhotoUrl)) return { ok:false as const,error:'Ifoto y’umwirondoro igomba kuba ifite HTTPS.' };
   const existing = await sql.query(
@@ -53,10 +73,11 @@ export async function createMarketplaceProfile(input: MarketplaceProfileInput, e
   if (existing[0]) return { ok: true as const, profileId: existing[0].profile_id, status: existing[0].status, existing: true as const };
   const id = randomUUID(), now = Date.now();
   await sql.query(`INSERT INTO marketplace_profiles
-    (profile_id,account_user_id,category_id,display_name,business_name,description,phone,whatsapp,email,province,district,sector,cell,village,profile_photo_url,contact_public,status,verification_status,admin_note,created_at,updated_at)
-    VALUES ($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,TRUE,'pending',$16,'',$17,$17)`,
+    (profile_id,account_user_id,category_id,display_name,business_name,description,phone,whatsapp,email,province,district,sector,cell,village,province_location_id,district_location_id,sector_location_id,cell_location_id,village_location_id,profile_photo_url,contact_public,status,verification_status,admin_note,created_at,updated_at)
+    VALUES ($1,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,TRUE,'pending',$21,'',$22,$22)`,
     [id,accountUserId,categoryId,displayName,clean(input.businessName,120),clean(input.description,2000),phone,whatsapp,email.toLowerCase(),
-      clean(input.province,100),clean(input.district,100),clean(input.sector,100),clean(input.cell,100),clean(input.village,100),
+      location.province,location.district,location.sector,location.cell,location.village,
+      location.province_id,location.district_id,location.sector_id,location.cell_id,location.village_id,
       clean(input.profilePhotoUrl,1000),categories[0].requires_credential_review?'pending':'unverified',now]);
   return { ok: true as const, profileId: id, status: 'pending' as const, existing: false as const };
 }
@@ -94,9 +115,9 @@ export async function createMarketplaceListing(input: {
   }
   return {ok:true as const,listingId:id,status:'pending' as const};
 }
-export async function searchMarketplace(query: string, filters?: {district?:string;categoryId?:string;kind?:string;limit?:number}) {
+export async function searchMarketplace(query: string, filters?: {district?:string;sector?:string;cell?:string;village?:string;categoryId?:string;kind?:string;limit?:number}) {
   const sql=db();
-  const q=clean(query,180), district=clean(filters?.district,100), category=clean(filters?.categoryId,80);
+  const q=clean(query,180), district=clean(filters?.district,100), sector=clean(filters?.sector,100), cell=clean(filters?.cell,100), village=clean(filters?.village,100), category=clean(filters?.categoryId,80);
   const kind=['product','service'].includes(filters?.kind||'')?filters?.kind:null;
   const limit=Math.min(20,Math.max(1,filters?.limit||8));
   const stopWords = new Set(['i','am','a','the','is','are','for','of','in','on','to','near','me','please','find','where','available','ndashaka','shaka','muri','he','hari','ese','nshaka','ni','kuri']);
@@ -115,9 +136,12 @@ export async function searchMarketplace(query: string, filters?: {district?:stri
       AND ($2='' OR LOWER(p.district)=LOWER($2))
       AND ($3::text IS NULL OR l.listing_kind=$3)
       AND ($4='' OR to_tsvector('simple',l.title||' '||l.description||' '||p.display_name||' '||p.business_name||' '||c.name_rw) @@ to_tsquery('simple',$4))
+      AND ($6='' OR LOWER(p.sector)=LOWER($6))
+      AND ($7='' OR LOWER(p.cell)=LOWER($7))
+      AND ($8='' OR LOWER(p.village)=LOWER($8))
     ORDER BY l.published_at DESC NULLS LAST,l.updated_at DESC
     LIMIT $5`,
-    [category,district,kind,tsQuery,limit]) as Array<Record<string,unknown>>;
+    [category,district,kind,tsQuery,limit,sector,cell,village]) as Array<Record<string,unknown>>;
   return rows.map(r=>({
     listingId:r.listing_id,kind:r.listing_kind,title:r.title,description:r.description,
     priceFrw:r.price_frw==null?null:Number(r.price_frw),priceUnit:r.price_unit,availability:r.stock_status,
@@ -190,7 +214,7 @@ export async function getMarketplaceSellerDashboard(email: string) {
   const sql = db();
   const profiles = await sql.query(
     `SELECT profile_id, category_id, display_name, business_name, description, email, phone, whatsapp,
-      province, district, sector, status, verification_status, created_at
+      province, district, sector, cell, village, status, verification_status, created_at
      FROM marketplace_profiles
      WHERE LOWER(email)=LOWER($1)
      ORDER BY created_at DESC LIMIT 1`,

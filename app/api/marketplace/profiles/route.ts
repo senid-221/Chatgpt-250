@@ -41,6 +41,11 @@ export async function POST(request: NextRequest) {
       sector: typeof body.sector === 'string' ? body.sector : '',
       cell: typeof body.cell === 'string' ? body.cell : '',
       village: typeof body.village === 'string' ? body.village : '',
+      provinceLocationId: typeof body.provinceLocationId === 'string' ? body.provinceLocationId : '',
+      districtLocationId: typeof body.districtLocationId === 'string' ? body.districtLocationId : '',
+      sectorLocationId: typeof body.sectorLocationId === 'string' ? body.sectorLocationId : '',
+      cellLocationId: typeof body.cellLocationId === 'string' ? body.cellLocationId : '',
+      villageLocationId: typeof body.villageLocationId === 'string' ? body.villageLocationId : '',
       profilePhotoUrl: typeof body.profilePhotoUrl === 'string' ? body.profilePhotoUrl : '',
     }, identity.email);
     return NextResponse.json(result, result.ok ? { status: result.existing ? 200 : 201 } : { status: 400 });
