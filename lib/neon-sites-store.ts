@@ -355,10 +355,13 @@ export function assemblePreviewDocument(site: {
   html: string;
   css?: string;
   js?: string;
+  files?: WorkspaceFile[];
 }): string {
   const rawHtml = (site.html || '').trim();
-  const css = (site.css || '').trim();
-  const js = (site.js || '').trim();
+  const extraCss = (site.files || []).filter((file) => /\.css$/i.test(file.path) && file.content !== site.css).map((file) => file.content).join('\n');
+  const extraJs = (site.files || []).filter((file) => /\.js$/i.test(file.path) && file.content !== site.js).map((file) => file.content).join('\n');
+  const css = [site.css || '', extraCss].filter(Boolean).join('\n').trim();
+  const js = [extraJs, site.js || ''].filter(Boolean).join('\n').trim();
   const styleBlock = css ? `<style>\n${css}\n</style>` : '';
   const scriptBlock = js ? `<script>\n${js}\n</script>` : '';
   if (/<html[\s>]/i.test(rawHtml)) {
