@@ -8,6 +8,8 @@ interface SubscriberAuthModalProps {
   isOpen: boolean;
   subscriber: AuthenticatedSubscriber | null;
   pendingTaskNotice?: boolean;
+  googleUser: { id: string; name: string; email: string; picture: string | null } | null;
+  onGoogleSignIn: () => void;
   onClose: () => void;
   onAuthenticated: (payload: { token: string; user: AuthenticatedSubscriber }) => void;
   onSignOut: () => void;
@@ -17,6 +19,8 @@ export default function SubscriberAuthModal({
   isOpen,
   subscriber,
   pendingTaskNotice = false,
+  googleUser,
+  onGoogleSignIn,
   onClose,
   onAuthenticated,
   onSignOut,
@@ -152,8 +156,28 @@ export default function SubscriberAuthModal({
               </button>
             </div>
           </div>
+        ) : !googleUser ? (
+          <div className="p-6 space-y-4">
+            <p className="text-xs leading-5 text-[#5D5D5D] dark:text-[#B4B4B4]">
+              First verify the email address registered by the developer. Continue with Google, then enter the User ID and password issued after payment.
+            </p>
+            <button
+              type="button"
+              onClick={onGoogleSignIn}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#D4D4D4] dark:border-[#525252] bg-white dark:bg-[#2A2A2A] text-sm font-medium text-[#171717] dark:text-white hover:bg-[#F5F5F5] dark:hover:bg-[#333333]"
+            >
+              <span className="font-bold text-base">G</span>
+              <span>Sign in with Google</span>
+            </button>
+            <button type="button" onClick={onClose} className="w-full px-4 py-2 text-xs text-[#737373]">Cancel</button>
+          </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-4">
+            <div className="rounded-xl border border-[#BBF7D0] dark:border-[#166534] bg-[#F0FDF4] dark:bg-[#14291B] px-3.5 py-3">
+              <div className="text-xs font-semibold text-[#166534] dark:text-[#86EFAC]">Google account verified</div>
+              <div className="text-xs text-[#166534] dark:text-[#BBF7D0] mt-1 break-all">{googleUser.email}</div>
+              <div className="text-[11px] text-[#15803D] dark:text-[#86EFAC] mt-1">Your User ID must belong to this exact email address.</div>
+            </div>
             <p className="text-xs leading-5 text-[#5D5D5D] dark:text-[#B4B4B4]">
               {pendingTaskNotice
                 ? 'Sign in with the User ID and Password issued after your 50,000 FRW / annually payment to unlock and run your task immediately.'
