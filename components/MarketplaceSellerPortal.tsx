@@ -19,7 +19,7 @@ export default function MarketplaceSellerPortal() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [listingOpen, setListingOpen] = useState(false);
-  const [listingBusy, setListingBusy] = useState(false);
+  const [listingBusy, setListingBusy] = useState(false);\n  const [credentialBusy, setCredentialBusy] = useState(false);\n  const [credential, setCredential] = useState({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
   const [form, setForm] = useState({ categoryId: '', displayName: '', businessName: '', description: '', phone: '', whatsapp: '', province: 'Kigali City', district: '', sector: '', cell: '', village: '', profilePhotoUrl: '' });
   const [listing, setListing] = useState({ categoryId: '', kind: 'product', title: '', description: '', priceFrw: '' });
 
@@ -89,6 +89,23 @@ export default function MarketplaceSellerPortal() {
     finally { setListingBusy(false); }
   };
 
+  const submitCredential = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!data?.profile) return;
+    setCredentialBusy(true); setError(''); setNotice('');
+    try {
+      const response = await fetch('/api/marketplace/credentials', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ profileId: data.profile.profile_id, ...credential }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) { setError(payload.error || 'Icyangombwa nticyoherejwe.'); return; }
+      setNotice('Icyangombwa cyakiriwe. Admin azakigenzura.');
+      setCredential({ type: 'Business registration', issuer: '', number: '', documentUrl: '' });
+    } catch { setError('Network error mu kohereza icyangombwa.'); }
+    finally { setCredentialBusy(false); }
+  };
+
   const statusLabel = (status: string) => (({ pending: 'Birategereje kwemezwa', approved: 'Yemejwe', rejected: 'Yanzwe', suspended: 'Yahagaritswe', published: 'Yashyizwe ku isoko', archived: 'Yahagaritswe', verified: 'Byagenzuwe' } as Record<string, string>)[status] || status);
   const listingCategories = categories.filter((category) => category.listing_kind === 'both' || category.listing_kind === listing.kind);\n  const defaultListingCategoryId = listingCategories.some((category) => category.category_id === data?.profile?.category_id) ? data?.profile?.category_id || '' : listingCategories[0]?.category_id || '';\n  const statusClass = (status: string) => status === 'approved' || status === 'published' || status === 'verified' ? 'text-[#15803D] bg-[#DCFCE7] dark:bg-[#14351F] dark:text-[#86EFAC]' : status === 'rejected' || status === 'suspended' || status === 'archived' ? 'text-[#B91C1C] bg-[#FEE2E2] dark:bg-[#3A1C1C] dark:text-[#FCA5A5]' : 'text-[#A16207] bg-[#FEF3C7] dark:bg-[#3A2D12] dark:text-[#FDE68A]';
 
@@ -120,6 +137,18 @@ export default function MarketplaceSellerPortal() {
               {data.profile.status === 'approved' && <p className="rounded-xl bg-[#DCFCE7] dark:bg-[#14351F] px-3 py-3 text-sm text-[#166534] dark:text-[#86EFAC]"><CheckCircle2 className="mr-2 inline h-4 w-4" /> Konti yawe yemejwe. Ushobora kohereza ibicuruzwa na serivisi.</p>}
               <button type="button" onClick={() => void load()} className="inline-flex items-center gap-2 rounded-lg border border-[#DDD] dark:border-[#444] px-3 py-2 text-xs"><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
             </section>
+            {categories.find((category) => category.category_id === data.profile?.category_id)?.requires_credential_review && (
+              <form onSubmit={(e) => void submitCredential(e)} className="rounded-2xl border border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#212121] p-5 sm:p-6 space-y-3">
+                <div><h2 className="text-lg font-semibold">Ibyangombwa byo kwemeza ubucuruzi</h2><p className="mt-1 text-xs text-[#737373]">Iki cyiciro gisaba icyangombwa cyemejwe mbere y’uko Admin yemeza konti yawe. Banza ubike inyandiko kuri Hoziana Cloudinary, hanyuma ushyire hano HTTPS URL yayo.</p></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div><label className={labelClass}>Ubwoko bw’icyangombwa</label><input required className={fieldClass} value={credential.type} onChange={(e) => setCredential({ ...credential, type: e.target.value })} /></div>
+                  <div><label className={labelClass}>Urwego rwagitanze</label><input className={fieldClass} value={credential.issuer} onChange={(e) => setCredential({ ...credential, issuer: e.target.value })} /></div>
+                  <div><label className={labelClass}>Nimero y’icyangombwa</label><input className={fieldClass} value={credential.number} onChange={(e) => setCredential({ ...credential, number: e.target.value })} /></div>
+                  <div><label className={labelClass}>Cloudinary HTTPS URL</label><input required type="url" className={fieldClass} value={credential.documentUrl} onChange={(e) => setCredential({ ...credential, documentUrl: e.target.value })} /></div>
+                </div>
+                <button disabled={credentialBusy} className="rounded-xl bg-[#123B2A] px-4 py-3 text-sm font-medium text-white disabled:opacity-60">{credentialBusy ? 'Birimo koherezwa...' : 'Ohereza icyangombwa'}</button>
+              </form>
+            )}
             <section className="rounded-2xl border border-[#E5E5E5] dark:border-[#333] bg-white dark:bg-[#212121] p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Ibicuruzwa na serivisi</h2><button type="button" disabled={data.profile.status !== 'approved' && data.profile.status !== 'pending'} onClick={() => setListingOpen((v) => !v)} className="inline-flex items-center gap-2 rounded-xl bg-[#123B2A] px-3 py-2 text-xs font-medium text-white disabled:opacity-50"><PackagePlus className="h-4 w-4" /> Ongeraho</button></div>
               {listingOpen && <form onSubmit={(e) => void createListing(e)} className="rounded-xl border border-[#E5E5E5] dark:border-[#444] p-4 space-y-3">
