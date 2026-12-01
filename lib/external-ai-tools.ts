@@ -265,21 +265,14 @@ export function selectPrimaryChatProvider(params: {
   userText?: string;
 }): PrimaryChatProvider {
   const { availability, userText = '' } = params;
-  if (availability.geminiConfigured) {
-    return 'gemini';
-  }
+  // Gemini is reserved for explicit image generation requests only.
+  const imageGenerationRequest = /\b(generate|create|make|draw|design)\b.{0,60}\b(image|picture|photo|illustration|artwork)\b|\b(image|picture|photo)\s+generation\b/i.test(userText);
+  if (imageGenerationRequest && availability.geminiConfigured) return 'gemini';
   if (availability.openaiConfigured && availability.alibabaCloudConfigured) {
-    if (/\b(alibaba|dashscope|qwen)\b/i.test(userText)) {
-      return 'alibaba_cloud';
-    }
-    return 'openai';
+    return /\b(alibaba|dashscope|qwen)\b/i.test(userText) ? 'alibaba_cloud' : 'openai';
   }
-  if (availability.openaiConfigured) {
-    return 'openai';
-  }
-  if (availability.alibabaCloudConfigured) {
-    return 'alibaba_cloud';
-  }
+  if (availability.openaiConfigured) return 'openai';
+  if (availability.alibabaCloudConfigured) return 'alibaba_cloud';
   return 'none';
 }
 
