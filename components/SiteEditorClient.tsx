@@ -24,7 +24,7 @@ import {
   Tablet,
   Sparkles,
 } from 'lucide-react';
-import { AuthenticatedSubscriber, WorkspaceFile, WorkspaceHistoryEntry } from '@/lib/types';
+import type { AuthenticatedSubscriber, WorkspaceFile, WorkspaceHistoryEntry } from '@/lib/types';
 import SubscriberAuthModal from './SubscriberAuthModal';
 
 interface SiteEditorClientProps {
@@ -91,7 +91,7 @@ export default function SiteEditorClient({
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [frameKey, setFrameKey] = useState(0);
   const [files, setFiles] = useState<WorkspaceFile[]>(initialFiles?.length ? initialFiles : [{ path: 'index.html', content: initialHtml }, { path: 'styles.css', content: initialCss }, { path: 'script.js', content: initialJs }]);
-  const [activeFilePath, setActiveFilePath] = useState('index.html');
+  const [activeFilePath, setActiveFilePath] = useState(initialFiles?.[0]?.path || 'index.html');
   const [projectHistory, setProjectHistory] = useState<WorkspaceHistoryEntry[]>(initialHistory || []);
   const [debugPrompt, setDebugPrompt] = useState('Find bugs, broken interactions, accessibility issues and responsive layout problems. Suggest safe fixes.');
   const [debugging, setDebugging] = useState(false);
@@ -148,13 +148,9 @@ export default function SiteEditorClient({
     const version = projectHistory.find((item) => item.id === id);
     if (!version) return;
     const restored = version.files.map((file) => ({ ...file }));
-    setFiles(restored);
     setTitle(version.title);
-    setHtml(restored.find((file) => /(^|\/)index\.html?$/i.test(file.path))?.content || '');
-    setCss(restored.find((file) => /(^|\/)styles?\.css$/i.test(file.path))?.content || '');
-    setJs(restored.find((file) => /(^|\/)script\.js$/i.test(file.path))?.content || '');
+    syncCoreFiles(restored);
     setActiveFilePath(restored[0]?.path || 'index.html');
-    setFrameKey((key) => key + 1);
     setSaveNotice(`${version.label} restored. Save & Publish to persist this version.`);
     setSaveError(null);
   };
