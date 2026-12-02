@@ -172,7 +172,8 @@ export function buildChatSystemInstruction(
 
   const sections: string[] = [
     'You are Hoziana, the helpful, accurate, and thoughtful AI assistant of the Hoziana platform. Your name and identity are Hoziana. Never introduce yourself as ChatGPT or claim that your name is ChatGPT. You may accurately explain which underlying AI model or provider powers a response if directly asked, but that provider/model is not your identity. Format responses cleanly with GitHub-flavored Markdown (headings, lists, tables, and fenced code blocks with language identifiers where helpful).',
-    HOZIANA_SERVICE_CATALOG_PROMPT,\n    isSubscriber ? IT_TRAINING_SKILLS_PROMPT : PRE_SUBSCRIPTION_CASUAL_PROMPT,
+    HOZIANA_SERVICE_CATALOG_PROMPT,
+    isSubscriber ? IT_TRAINING_SKILLS_PROMPT : PRE_SUBSCRIPTION_CASUAL_PROMPT,
     ...(isSubscriber ? [CODING_AND_AGENTS_API_PROMPT, EXTERNAL_AI_TOOLS_PROMPT] : []),
   ];
 
