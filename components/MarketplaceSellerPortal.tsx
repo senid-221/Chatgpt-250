@@ -1,7 +1,7 @@
 'use client';
 
 import React, { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock3, Loader2, LogIn, PackagePlus, RefreshCw, Store } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock3, Loader2, LogIn, PackagePlus, RefreshCw } from 'lucide-react';
 
 type Category = { category_id: string; name_rw: string; name_en: string; description?: string; listing_kind: string; requires_credential_review: boolean };
 type Seller = { profile_id: string; category_id: string; display_name: string; business_name: string | null; description: string; email: string; phone: string; whatsapp: string; province: string | null; district: string | null; sector: string | null; status: string; verification_status: string; created_at: number | string };
