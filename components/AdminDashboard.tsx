@@ -12,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Store,
   Package,
   FileCheck2,
   ShieldAlert,
