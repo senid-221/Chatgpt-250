@@ -14,9 +14,14 @@ async function resolveActiveUserId(email: string): Promise<string | null> {
   const normalized = clean(email, 200).toLowerCase();
   if (!normalized) return null;
   const sql = db();
-  // A Marketplace profile may belong to a paid subscriber whose account has
-  // not been provisioned in public.users. Keep the UUID link when available,
-  // but do not make that unrelated users-table row a prerequisite for access.
+  // This deployment's current account store uses public.subscribers; some
+  // environments may also have a separate UUID-based public.users table.
+  // Check for that optional table before querying it so Marketplace remains
+  // usable when verified-email ownership is the available account link.
+  const relation = await sql.query(
+    "SELECT to_regclass('public.users') IS NOT NULL AS available"
+  ) as Array<{ available: boolean }>;
+  if (!relation[0]?.available) return null;
   const rows = await sql.query(
     "SELECT id::text AS id FROM users WHERE LOWER(email)=LOWER($1) AND status='active' LIMIT 1",
     [normalized]
