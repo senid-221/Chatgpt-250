@@ -594,7 +594,7 @@ export async function POST(req: NextRequest) {
             if (isTaskRequest) {
               await saveHozianaMemory(authenticatedSubscriber.userId, {
                 kind: 'task',
-                taskId: `task_${body.conversationId}`,
+                taskId: `task_${authenticatedSubscriber.userId}_${body.conversationId}`,
                 conversationId: body.conversationId,
                 projectId: body.projectId || null,
                 title: latestUserMsg.slice(0, 180) || 'Untitled task',
@@ -1072,7 +1072,7 @@ export async function POST(req: NextRequest) {
           try {
             await saveHozianaMemory(authenticatedSubscriber.userId, {
               kind: 'task',
-              taskId: `task_${body.conversationId}`,
+              taskId: `task_${authenticatedSubscriber.userId}_${body.conversationId}`,
               conversationId: body.conversationId,
               projectId: body.projectId || null,
               title: latestUserMsg.slice(0, 180) || 'Untitled task',
