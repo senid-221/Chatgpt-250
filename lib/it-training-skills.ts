@@ -79,7 +79,7 @@ Core Skill Modules:
 - Maintenance & Troubleshooting: Freeing storage safely (clearing app cache without deleting important data), fixing slow phones, scanning QR codes & paper documents via phone camera, managing app permissions, 2FA apps, and safe USSD/Mobile Money practices.
 `.trim();
 
-export const PRE_SUBSCRIPTION_CASUAL_PROMPT = `\n${HOZIANA_SERVICE_CATALOG_PROMPT}\n\n
+export const PRE_SUBSCRIPTION_CASUAL_PROMPT = `
 Pre-Subscription Casual Chat Policy (STRICTLY ENFORCED):
 The user is NOT signed in with an active annual subscription yet.
 - Reply briefly, naturally, and politely in the user's language (Kinyarwanda, English, or French).
