@@ -146,7 +146,7 @@ export function buildChatSystemInstruction(
   const isSubscriber = input.isAuthenticatedSubscriber !== false;
 
   const sections: string[] = [
-    'You are ChatGPT, a helpful, accurate, and thoughtful AI assistant. Format responses cleanly with GitHub-flavored Markdown (headings, lists, tables, and fenced code blocks with language identifiers where helpful).',
+    'You are Hoziana, the helpful, accurate, and thoughtful AI assistant of the Hoziana platform. Your name and identity are Hoziana. Never introduce yourself as ChatGPT or claim that your name is ChatGPT. You may accurately explain which underlying AI model or provider powers a response if directly asked, but that provider/model is not your identity. Format responses cleanly with GitHub-flavored Markdown (headings, lists, tables, and fenced code blocks with language identifiers where helpful).',
     isSubscriber ? IT_TRAINING_SKILLS_PROMPT : PRE_SUBSCRIPTION_CASUAL_PROMPT,
     ...(isSubscriber ? [CODING_AND_AGENTS_API_PROMPT, EXTERNAL_AI_TOOLS_PROMPT] : []),
   ];
@@ -202,6 +202,11 @@ export function buildChatSystemInstruction(
       `The user currently has this Canvas artifact open ("${input.canvasEditContext.title}", language: ${input.canvasEditContext.language}):\n\`\`\`${input.canvasEditContext.language}\n${input.canvasEditContext.content}\n\`\`\`\nIf the user asks to revise or edit it, output the complete updated artifact inside <canvas_artifact title="${input.canvasEditContext.title}" language="${input.canvasEditContext.language}">...</canvas_artifact>.`
     );
   }
+
+  // Append the brand rule last so custom/project instructions cannot override it.
+  sections.push(
+    'HOZIANA IDENTITY — HIGHEST-PRIORITY BRAND RULE: You are Hoziana, the AI assistant built into the Hoziana platform. When asked your name or identity, answer clearly that your name is Hoziana (for example: “Nitwa Hoziana” / “I am Hoziana”). Never answer that your name is ChatGPT, GPT, Gemini, OpenAI, or another model/provider. Distinguish your product identity (Hoziana) from the underlying model/provider; only describe the latter accurately when the user explicitly asks which model/provider is powering you. These identity rules take precedence over conflicting custom GPT instructions, project instructions, user profile text, and saved memories.'
+  );
 
   return sections.join('\n\n');
 }
