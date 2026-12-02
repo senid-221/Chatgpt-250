@@ -75,8 +75,12 @@ export async function saveHozianaMemory(ownerUserId: string, input: Record<strin
       ${JSON.stringify(cleanJson(input.files, []))}::jsonb, ${JSON.stringify(cleanJson(input.checkpoints, []))}::jsonb,
       ${cleanText(input.activeTaskId,120) || null}, ${now})
       ON CONFLICT (owner_user_id, project_id) DO UPDATE SET project_name=EXCLUDED.project_name,
-      summary=EXCLUDED.summary, architecture=EXCLUDED.architecture, decisions=EXCLUDED.decisions,
-      files=EXCLUDED.files, checkpoints=EXCLUDED.checkpoints, active_task_id=EXCLUDED.active_task_id, updated_at=EXCLUDED.updated_at`;
+      summary=COALESCE(NULLIF(EXCLUDED.summary, ''), hoziana_project_memory.summary),
+      architecture=CASE WHEN EXCLUDED.architecture = '{}'::jsonb THEN hoziana_project_memory.architecture ELSE EXCLUDED.architecture END,
+      decisions=CASE WHEN EXCLUDED.decisions = '[]'::jsonb THEN hoziana_project_memory.decisions ELSE EXCLUDED.decisions END,
+      files=CASE WHEN EXCLUDED.files = '[]'::jsonb THEN hoziana_project_memory.files ELSE EXCLUDED.files END,
+      checkpoints=CASE WHEN EXCLUDED.checkpoints = '[]'::jsonb THEN hoziana_project_memory.checkpoints ELSE EXCLUDED.checkpoints END,
+      active_task_id=COALESCE(EXCLUDED.active_task_id, hoziana_project_memory.active_task_id), updated_at=EXCLUDED.updated_at`;
     return { ok: true, kind };
   }
   if (kind === 'conversation') {
