@@ -133,8 +133,8 @@ export default function MarketplaceSellerPortal() {
       <div className="mx-auto max-w-3xl space-y-6">
         <a href="/" className="inline-flex items-center gap-2 text-sm text-[#626262] hover:text-[#15803D]"><ArrowLeft className="h-4 w-4" /> Subira kuri Hoziana</a>
         <header className="rounded-3xl bg-[#123B2A] p-6 sm:p-8 text-white">
-          <div className="flex items-center gap-3"><div className="rounded-2xl bg-white/10 p-3"><Store className="h-7 w-7" /></div><div><p className="text-xs uppercase tracking-[0.18em] text-white/70">Hoziana Marketplace</p><h1 className="text-2xl sm:text-3xl font-semibold">Become a Seller</h1></div></div>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-white/80">Iyandikishe nk’umucuruzi, wohereze amakuru y’ubucuruzi bwawe, hanyuma Admin ayasuzume mbere y’uko utangira gucuruza.</p>
+          <div className="flex items-center gap-3"><div className="rounded-2xl bg-white/10 p-2"><img src="https://cdn-icons-png.flaticon.com/512/3275/3275287.png" alt="" className="h-12 w-12 object-contain" /></div><div><p className="text-xs uppercase tracking-[0.18em] text-white/70">Hoziana Marketplace</p><h1 className="text-2xl sm:text-3xl font-semibold">Become a Seller</h1></div></div>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-white/80">Iyandikishe nk’umucuruzi, wohereze amakuru y’ubucuruzi bwawe, hanyuma Admin ayasuzume mbere y’uko utangira gucuruza.</p><p className="mt-3 text-[10px] text-white/60">Seller icon designed by <a href="https://www.flaticon.com/free-icons/seller" target="_blank" rel="noreferrer" className="underline">Freepik on Flaticon</a>.</p>
         </header>
 
         {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
