@@ -133,6 +133,7 @@ export default function ChatWorkspace() {
   );
   const [memories, setMemories] = useState<MemoryItem[]>(DEFAULT_MEMORIES);
   const [taskHistory, setTaskHistory] = useState<TaskHistoryEntry[]>([]);
+  const memorySyncRef = useRef<string | null>(null);
 
   // Active workspace state
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
@@ -369,6 +370,86 @@ export default function ChatWorkspace() {
     if (!hydrated) return;
     localStorage.setItem(STORAGE_KEYS.memories, JSON.stringify(memories));
   }, [memories, hydrated]);
+
+  // Import existing browser conversations/projects into the account memory once after sign-in.
+  // This preserves earlier project context when the user moves to another device.
+  useEffect(() => {
+    if (!hydrated || !subscriberSession?.token || memorySyncRef.current === subscriberSession.user.userId) return;
+    memorySyncRef.current = subscriberSession.user.userId;
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${subscriberSession.token}`,
+    };
+    const sync = async () => {
+      try {
+        await Promise.all([
+          ...projects.map((project) => fetch('/api/memory', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              kind: 'project',
+              projectId: project.id,
+              projectName: project.name,
+              summary: project.instructions || project.description || '',
+            }),
+          })),
+          ...conversations.map((conversation) => {
+            const transcript = Object.values(conversation.nodes)
+              .sort((a, b) => a.createdAt - b.createdAt)
+              .slice(-16)
+              .map((node) => ({ role: node.role, content: node.content.slice(0, 1800) }));
+            const summary = transcript
+              .map((node) => `${node.role === 'user' ? 'User' : 'Hoziana'}: ${node.content}`)
+              .join('\\n')
+              .slice(0, 7500);
+            return fetch('/api/memory', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                kind: 'conversation',
+                conversationId: conversation.id,
+                projectId: conversation.projectId || null,
+                title: conversation.title,
+                summary,
+                keyFacts: [],
+                openLoops: [],
+                lastMessageAt: conversation.updatedAt,
+              }),
+            });
+          }),
+          ...conversations.filter((conversation) => Boolean(conversation.projectId)).map((conversation) => {
+            const transcript = Object.values(conversation.nodes)
+              .sort((a, b) => a.createdAt - b.createdAt)
+              .slice(-12)
+              .map((node) => `${node.role === 'user' ? 'User' : 'Hoziana'}: ${node.content.slice(0, 1200)}`)
+              .join('\\n');
+            return fetch('/api/memory', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                kind: 'task',
+                taskId: `task_${subscriberSession.user.userId}_import_${conversation.id}`,
+                conversationId: conversation.id,
+                projectId: conversation.projectId,
+                title: conversation.title || 'Imported project task',
+                summary: transcript.slice(0, 3500),
+                status: 'paused',
+                progress: 0,
+                currentStep: 'Iyi task yakuwe mu biganiro byabanje; Hoziana igomba kubanza gusuzuma aho yari igeze.',
+                nextSteps: ['Soma amateka y’iki kiganiro', 'Emeza intambwe ikurikira mbere yo guhindura files'],
+                context: { importedFromHistory: true },
+                startedAt: conversation.createdAt,
+              }),
+            });
+          }),
+        ]);
+      } catch (error) {
+        memorySyncRef.current = null;
+        console.error('Unable to import existing Hoziana history:', error);
+      }
+    };
+    void sync();
+  }, [hydrated, subscriberSession, projects, conversations]);
 
   // Apply theme class to <html>
   useEffect(() => {
