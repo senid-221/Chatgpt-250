@@ -604,6 +604,7 @@ export default function ChatWorkspace() {
           gptSystemPrompt: gpt?.systemPrompt || null,
           conversationId: targetConv.id,
           projectId: proj?.id || null,
+          projectName: proj?.name || null,
         }),
       });
 
