@@ -602,6 +602,8 @@ export default function ChatWorkspace() {
             !isTemp && settings.memoryEnabled ? memories.map((m) => m.text) : [],
           projectInstructions: proj?.instructions || null,
           gptSystemPrompt: gpt?.systemPrompt || null,
+          conversationId: targetConv.id,
+          projectId: proj?.id || null,
         }),
       });
 
