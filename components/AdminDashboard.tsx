@@ -861,10 +861,10 @@ export default function AdminDashboard() {
         <section id="marketplace-moderation" className="rounded-2xl border border-[#E5E5E5] dark:border-[#2F2F2F] bg-white dark:bg-[#212121] p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Store className="w-4 h-4 text-[#16A34A]" />
+              <img src="https://cdn-icons-png.flaticon.com/512/3275/3275287.png" alt="" className="h-9 w-9 object-contain" />
               <div>
                 <h2 className="text-base font-semibold">Marketplace Moderation</h2>
-                <p className="text-xs text-[#737373]">Review seller profiles, products, services and submitted credentials.</p>
+                <p className="text-xs text-[#737373]">Review seller profiles, products, services and submitted credentials.</p><p className="mt-1 text-[10px] text-[#8A8A8A]">Seller icon designed by <a href="https://www.flaticon.com/free-icons/seller" target="_blank" rel="noreferrer" className="underline">Freepik on Flaticon</a>.</p>
               </div>
             </div>
             <button type="button" onClick={() => adminToken && void loadMarketplaceModeration(adminToken)} disabled={marketplaceLoading} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs disabled:opacity-60">
