@@ -1118,7 +1118,8 @@ export default function ChatWorkspace() {
 
                 {/* Starter Prompts */}
                 {settings.showFollowUpSuggestions && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                     {activeGpt
                       ? activeGpt.starterPrompts.map((sp) => (
                           <button
@@ -1145,7 +1146,8 @@ export default function ChatWorkspace() {
                   <p className="mt-2 text-[10px] text-[#8A8A8A]">
                     Icons by <a href="https://www.flaticon.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2">Flaticon</a>
                     {' '}— coding by rukanicon, document by rukanicon, AI by rukanicon.
-                  </p>
+                    </p>
+                  </>
                 )}
               </div>
             </div>
