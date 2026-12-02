@@ -11,6 +11,17 @@
   body {
     height: 100%;
   }
+
+  /* Improve readability and icon legibility throughout the workspace. */
+  html {
+    font-size: 112.5%;
+  }
+
+  @media (max-width: 640px) {
+    html {
+      font-size: 110%;
+    }
+  }
 }
 
 /* ChatGPT subtle scrollbar */
