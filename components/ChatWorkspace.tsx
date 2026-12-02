@@ -79,12 +79,12 @@ const STORAGE_KEYS = {
 const QUICK_PROMPTS = [
   {
     label: 'Code',
-    icon: <Code2 className="w-4 h-4 text-[#2563EB]" />,
+    icon: <img src="https://cdn-icons-png.flaticon.com/512/5315/5315930.png" alt="" className="w-5 h-5 object-contain" />,
     prompt: 'Write a clean TypeScript debounce utility with unit tests.',
   },
   {
     label: 'Summarize text',
-    icon: <FileText className="w-4 h-4 text-[#D97706]" />,
+    icon: <img src="https://cdn-icons-png.flaticon.com/512/7900/7900635.png" alt="" className="w-5 h-5 object-contain" />,
     prompt: 'Summarize the key takeaways from this text into 3 crisp bullet points:\n\n',
   },
   {
@@ -99,7 +99,7 @@ const QUICK_PROMPTS = [
   },
   {
     label: 'Brainstorm',
-    icon: <Lightbulb className="w-4 h-4 text-[#CA8A04]" />,
+    icon: <img src="https://cdn-icons-png.flaticon.com/512/11774/11774043.png" alt="" className="w-5 h-5 object-contain" />,
     prompt: 'Brainstorm 5 creative onboarding flows for a developer CLI tool.',
   },
   {
@@ -1142,6 +1142,10 @@ export default function ChatWorkspace() {
                           </button>
                         ))}
                   </div>
+                  <p className="mt-2 text-[10px] text-[#8A8A8A]">
+                    Icons by <a href="https://www.flaticon.com/" target="_blank" rel="noreferrer" className="underline underline-offset-2">Flaticon</a>
+                    {' '}— coding by rukanicon, document by rukanicon, AI by rukanicon.
+                  </p>
                 )}
               </div>
             </div>
