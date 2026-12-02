@@ -32,7 +32,7 @@ import { extractBearerToken } from '@/lib/auth-crypto';
 import { neonGetSubscriberFromSession } from '@/lib/neon-admin-store';
 import { resolveRequestOrigin } from '@/lib/sites-store-server';
 import { searchMarketplace } from '@/lib/neon-marketplace-store';
-import { buildHozianaMemoryContext } from '@/lib/hoziana-memory-store';
+import { buildHozianaMemoryContext, saveHozianaMemory } from '@/lib/hoziana-memory-store';
 import {
   CompatibleProviderId,
   getCompatibleProviderConfig,
@@ -72,6 +72,7 @@ interface ChatRequestBody {
   gptSystemPrompt?: string | null;
   conversationId?: string | null;
   projectId?: string | null;
+  projectName?: string | null;
   providerId?: CompatibleProviderId | 'gemini' | 'openai' | 'alibaba_cloud';
   providerModel?: string;
 }
@@ -563,6 +564,53 @@ export async function POST(req: NextRequest) {
         const bearerToken = req.cookies.get('hoziana_subscriber_session')?.value || extractBearerToken(req.headers.get('authorization'));
         const authenticatedSubscriber = await neonGetSubscriberFromSession(bearerToken);
 
+        if (authenticatedSubscriber && body.conversationId) {
+          const transcript = body.messages.slice(-12).map((message) =>
+            `${message.role === 'user' ? 'User' : 'Hoziana'}: ${message.content.slice(0, 2500)}`
+          ).join('\\n');
+          try {
+            await saveHozianaMemory(authenticatedSubscriber.userId, {
+              kind: 'conversation',
+              conversationId: body.conversationId,
+              projectId: body.projectId || null,
+              title: latestUserMsg.slice(0, 120) || 'Hoziana conversation',
+              summary: transcript.slice(0, 7500),
+              keyFacts: [],
+              openLoops: isTaskRequest ? [latestUserMsg.slice(0, 500)] : [],
+              lastMessageAt: Date.now(),
+            });
+            if (body.projectId && body.projectName) {
+              await saveHozianaMemory(authenticatedSubscriber.userId, {
+                kind: 'project',
+                projectId: body.projectId,
+                projectName: body.projectName,
+                summary: body.projectInstructions || '',
+                architecture: {},
+                decisions: [],
+                files: [],
+                checkpoints: [],
+              });
+            }
+            if (isTaskRequest) {
+              await saveHozianaMemory(authenticatedSubscriber.userId, {
+                kind: 'task',
+                taskId: `task_${body.conversationId}`,
+                conversationId: body.conversationId,
+                projectId: body.projectId || null,
+                title: latestUserMsg.slice(0, 180) || 'Untitled task',
+                summary: transcript.slice(0, 3500),
+                status: 'in_progress',
+                progress: 10,
+                currentStep: 'Hoziana yatangiye gukora kuri iki gikorwa.',
+                nextSteps: ['Reba ibisubizo n’impinduka zakozwe', 'Komeza aho iki gikorwa kigeze'],
+                context: { recentMessages: body.messages.slice(-6).map((m) => ({ role: m.role, content: m.content.slice(0, 1200) })) },
+              });
+            }
+          } catch (memorySaveError) {
+            console.error('Hoziana automatic memory save failed:', memorySaveError);
+          }
+        }
+
         if (isTaskRequest && !authenticatedSubscriber) {
           send({
             type: 'delta',
@@ -1020,6 +1068,25 @@ export async function POST(req: NextRequest) {
           });
         }
 
+        if (isTaskRequest && authenticatedSubscriber && body.conversationId) {
+          try {
+            await saveHozianaMemory(authenticatedSubscriber.userId, {
+              kind: 'task',
+              taskId: `task_${body.conversationId}`,
+              conversationId: body.conversationId,
+              projectId: body.projectId || null,
+              title: latestUserMsg.slice(0, 180) || 'Untitled task',
+              summary: latestUserMsg.slice(0, 3500),
+              status: 'paused',
+              progress: 25,
+              currentStep: 'Igikorwa cyageze ku gisubizo cya nyuma; gishobora gukomeza igihe cyose umukoresha abisabye.',
+              nextSteps: ['Subiramo ibyo Hoziana yari imaze gukora', 'Komeza intambwe zikurikiraho'],
+              context: { resumable: true },
+            });
+          } catch (memorySaveError) {
+            console.error('Hoziana task checkpoint save failed:', memorySaveError);
+          }
+        }
         send({ type: 'done' });
       } catch (err) {
         const message = formatAiError(err);
